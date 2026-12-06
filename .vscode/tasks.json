@@ -13,6 +13,17 @@
 			"isBackground": true,
 			"problemMatcher": [],
 			"group": "build"
+		},
+		{
+			"label": "Check Krillion game script",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"-e",
+				"const fs = require(\"fs\"); const html = fs.readFileSync(\"index.html\", \"utf8\"); const script = html.match(/<script>([\\s\\S]*?)<\\/script>/); if (!script) throw new Error(\"Inline script not found\"); new Function(script[1]); console.log(\"Inline JavaScript syntax OK\");"
+			],
+			"isBackground": false,
+			"problemMatcher": []
 		}
 	]
 }

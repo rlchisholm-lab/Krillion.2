@@ -16,8 +16,18 @@ official service or imply endorsement by another person or organization.
 ## Availability and changes
 
 The Project is provided as-is. It may change, be unavailable, or be removed
-without notice. No account, score, or gameplay progress is promised to persist.
-The Project currently runs locally in your browser and does not need an account.
+without notice. It does not provide accounts, shared leaderboards, or live
+community answer rankings. The daily result is stored in your browser's local
+storage for that UTC day; it is not synced across devices and may be cleared by
+your browser. The Project currently runs locally and does not need an account.
+
+The independent demo uses a small local answer reference to estimate rarity.
+Answers are not fact-checked, and scores are not based on other players'
+submissions. Unlimited Dive and the optional NBA and World Cup modes are
+available without accounts; scores for those modes are not stored as a daily
+result. The daily challenge is available once per UTC day in each browser.
+Unknown answers receive the Schooler tier in this local demo; the result is
+not a live rarity calculation.
 
 ## Disclaimers and liability
 

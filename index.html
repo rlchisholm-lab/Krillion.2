@@ -3,463 +3,1035 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#11120f">
-  <meta name="description" content="A tiny endless descent. Find your line and keep going.">
-  <title>Krillion — descending…</title>
+  <meta name="theme-color" content="#061b36">
+  <meta name="description" content="A daily dive into rare answers. Seven prompts, one ocean, and an unlimited mode.">
+  <title>KRILLION — Daily Dive</title>
   <style>
     :root {
       color-scheme: dark;
-      --ink: #11120f;
-      --panel: #191a16;
-      --line: #393a32;
-      --muted: #8c8d80;
-      --paper: #f0efdf;
-      --acid: #d7ff42;
-      --orange: #ff7654;
+      --navy: #06172e;
+      --deep: #082649;
+      --blue: #126ba0;
+      --cyan: #62ebef;
+      --pale: #d7fbf4;
+      --pink: #ff5592;
+      --yellow: #ffe295;
+      --muted: #9dc3d4;
+      --pixel: ui-monospace, "Courier New", monospace;
     }
 
     * { box-sizing: border-box; }
+    html, body { min-width: 320px; min-height: 100%; margin: 0; }
+    body { background: var(--navy); color: var(--pale); font-family: var(--pixel); }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+    [hidden] { display: none !important; }
 
-    body {
-      min-width: 320px;
-      min-height: 100vh;
-      margin: 0;
-      background:
-        radial-gradient(ellipse at 50% 46%, #25271c 0, transparent 48%),
-        var(--ink);
-      color: var(--paper);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    }
-
-    button { font: inherit; }
-
-    .page {
-      width: min(1120px, 100%);
-      min-height: 100vh;
-      margin: auto;
-      padding: 28px clamp(18px, 5vw, 64px) 24px;
-      display: flex;
-      flex-direction: column;
-    }
-
-    header, footer, .game-meta, .toolbar, .brand, .metric, .mode-control {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    header {
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 18px;
-      gap: 16px;
-    }
-
-    .brand { justify-content: flex-start; gap: 12px; }
-    .brand-mark {
-      width: 30px;
-      height: 30px;
-      border: 1px solid var(--acid);
-      color: var(--acid);
-      display: grid;
-      place-items: center;
-      font-size: 15px;
-      transform: rotate(45deg);
-    }
-    .brand-mark span { transform: rotate(-45deg); }
-    .brand-name { font-size: 13px; font-weight: 700; letter-spacing: .16em; }
-    .status {
-      color: var(--acid);
-      font-size: 10px;
-      letter-spacing: .13em;
-      text-transform: uppercase;
-    }
-    .status::before {
-      content: "";
-      display: inline-block;
-      width: 6px;
-      height: 6px;
-      margin-right: 9px;
-      border-radius: 50%;
-      background: currentColor;
-      box-shadow: 0 0 12px currentColor;
-      vertical-align: 1px;
-    }
-
-    main { flex: 1; padding: 38px 0 24px; }
-    .intro { text-align: center; margin: 0 auto 26px; }
-    .eyebrow {
-      color: var(--muted);
-      font-size: 10px;
-      letter-spacing: .2em;
-      text-transform: uppercase;
-    }
-    h1 {
-      margin: 13px 0 8px;
-      font-size: clamp(32px, 7vw, 66px);
-      letter-spacing: -.08em;
-      font-weight: 500;
-    }
-    h1 em { color: var(--acid); font-style: normal; }
-    .intro p { color: var(--muted); font-size: 12px; line-height: 1.7; }
-
-    .game-shell {
-      width: min(720px, 100%);
-      margin: 0 auto;
-      padding: 10px;
-      background: #1b1c17;
-      border: 1px solid #44453a;
-      box-shadow: 0 28px 90px #0008;
-    }
-    .game-meta {
-      min-height: 45px;
-      padding: 0 12px;
-      color: var(--muted);
-      font-size: 10px;
-      letter-spacing: .09em;
-      text-transform: uppercase;
-    }
-    .metric { justify-content: flex-start; gap: 9px; }
-    .metric strong { color: var(--paper); font-size: 13px; font-weight: 500; }
-    .metric strong span { color: var(--acid); }
-    .playfield {
+    .screen { min-height: 100svh; }
+    .home {
       position: relative;
+      min-height: 100svh;
       overflow: hidden;
-      height: clamp(300px, 58vh, 470px);
-      min-height: 300px;
-      background:
-        linear-gradient(90deg, transparent 49.8%, #d7ff4210 50%, transparent 50.2%),
-        repeating-linear-gradient(0deg, #ffffff08 0 1px, transparent 1px 52px),
-        #10110e;
-      border: 1px solid #32342a;
-      touch-action: none;
+      background: linear-gradient(180deg, #70dce3 0%, #a1edf0 35%, #1599bd 64%, #07507e 100%);
+      isolation: isolate;
     }
-    canvas { display: block; width: 100%; height: 100%; }
-    .overlay {
+    .art-canvas, .dive-art {
       position: absolute;
       inset: 0;
-      display: grid;
-      place-content: center;
-      justify-items: center;
-      padding: 20px;
-      text-align: center;
-      background: #10110ec9;
-      backdrop-filter: blur(3px);
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      image-rendering: pixelated;
+      pointer-events: none;
     }
-    .overlay[hidden] { display: none; }
-    .overlay h2 { margin: 0 0 8px; font-size: 21px; font-weight: 500; }
-    .overlay p { max-width: 320px; margin: 0 0 19px; color: var(--muted); font-size: 11px; line-height: 1.7; }
-    .primary, .small-button, .touch-button {
-      border: 1px solid var(--acid);
-      color: var(--acid);
-      background: transparent;
+    .art-canvas { z-index: 0; }
+    .home::after {
+      position: absolute;
+      z-index: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 47%;
+      content: "";
+      background:
+        repeating-linear-gradient(178deg, transparent 0 15px, #b2ffff19 16px 18px, transparent 20px 34px),
+        linear-gradient(180deg, #0973a9aa 0%, #063560f2 100%);
+      border-top: 5px solid #c1ffff;
+      box-shadow: 0 -12px 30px #a5ffff9c;
+    }
+    .topbar {
+      position: relative;
+      z-index: 3;
+      min-height: 54px;
+      padding: 8px clamp(10px, 2vw, 26px);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar-left, .topbar-right, .top-link, .brand, .hero-links, .mode-row, .sports-row {
+      display: flex;
+      align-items: center;
+    }
+    .topbar-right { justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+    .topbar-left { align-self: flex-start; }
+    .top-link {
+      min-height: 29px;
+      justify-content: center;
+      gap: 5px;
+      padding: 0 9px;
+      border: 2px solid #06182e;
+      background: #09213d;
+      color: #e4faff;
+      font-size: 8px;
+      font-weight: 900;
+      letter-spacing: .03em;
+      text-decoration: none;
+      text-transform: uppercase;
       cursor: pointer;
-      transition: background .15s, color .15s, transform .15s;
+      box-shadow: 2px 2px 0 #020b19;
     }
-    .primary { padding: 12px 20px; font-size: 11px; letter-spacing: .08em; }
-    .primary:hover, .small-button:hover, .touch-button:hover {
-      background: var(--acid);
-      color: var(--ink);
+    .top-link:hover { background: #123b62; }
+    .top-link.gold { background: #ffd879; color: #17213a; }
+    .top-link.discord { min-width: 29px; font-size: 12px; }
+    .brand { justify-content: center; gap: 8px; margin: 5px auto; font-size: 10px; font-weight: 900; }
+    .brand-mark { width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--cyan); border-radius: 50%; color: var(--cyan); }
+    .hero {
+      position: relative;
+      z-index: 1;
+      width: min(800px, 100%);
+      min-height: calc(100svh - 54px);
+      margin: auto;
+      padding: clamp(32px, 8vh, 85px) 18px 35px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
     }
-    button:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
-    .toolbar { min-height: 54px; padding: 8px 11px 0; gap: 10px; }
-    .mode-control { justify-content: flex-start; gap: 10px; color: var(--muted); font-size: 10px; }
-    .mode-control strong { color: var(--acid); font-size: 10px; font-weight: 500; }
-    .small-button { padding: 8px 10px; border-color: var(--line); color: var(--paper); font-size: 10px; }
-    .toolbar-actions { display: flex; gap: 7px; }
-    .touch-controls { display: none; justify-content: center; gap: 18px; margin: 14px auto 0; }
-    .touch-button { width: 68px; height: 48px; font-size: 18px; }
-    .hint { margin: 17px 0 0; color: var(--muted); text-align: center; font-size: 10px; line-height: 1.6; }
-    footer {
-      border-top: 1px solid var(--line);
-      padding-top: 17px;
-      color: var(--muted);
+    .submarine {
+      width: 64px;
+      height: 42px;
+      margin-bottom: 5px;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 5px 0 #06436d66);
+      animation: bob 3s ease-in-out infinite;
+    }
+    @keyframes bob { 50% { transform: translateY(-6px); } }
+    .wordmark {
+      margin: 0;
+      color: #08142e;
+      font-size: clamp(42px, 11vw, 88px);
+      font-weight: 1000;
+      letter-spacing: .09em;
+      line-height: 1.08;
+      text-shadow: 4px 0 #ff5592, -3px 0 #40d8ee, 0 5px 0 #142649, 0 8px 0 #142649;
+      -webkit-text-stroke: 1px #111c3b;
+    }
+    .hero-links {
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 14px 0 9px;
+      color: #12334c;
       font-size: 9px;
-      letter-spacing: .06em;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
     }
-    footer a { color: var(--paper); text-decoration-color: #ffffff55; text-underline-offset: 3px; }
+    .hero-links .browse {
+      padding: 5px 8px;
+      border: 2px solid #092447;
+      border-radius: 12px;
+      background: #2879cf;
+      color: #f3fbff;
+      letter-spacing: .03em;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 #092447;
+    }
+    .tiny-caption { margin: 0 0 20px; color: #16374a; font-size: 8px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; }
+    .mode-row { width: min(340px, 100%); align-items: stretch; gap: 8px; margin-bottom: 8px; }
+    .unlimited-button {
+      min-height: 60px;
+      flex: 1;
+      border: 3px solid #f47bb0;
+      background: linear-gradient(180deg, #19294c, #081830);
+      color: #f4f3e7;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 #06132a;
+    }
+    .unlimited-button:hover, .begin-button:hover { filter: brightness(1.16); transform: translateY(-2px); }
+    .unlimited-button strong { display: block; font-size: 14px; letter-spacing: .14em; }
+    .unlimited-button small { display: block; margin-top: 4px; color: var(--cyan); font-size: 7px; letter-spacing: .14em; }
+    .all-modes-button {
+      width: 63px;
+      border: 3px solid #17294b;
+      background: #0c203b;
+      color: #fff;
+      font-size: 8px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 #06132a;
+    }
+    .grid-icon { display: block; margin: 0 auto 4px; color: var(--cyan); font-size: 18px; }
+    .begin-button {
+      width: min(352px, 100%);
+      min-height: 52px;
+      border: 3px solid #a1fbff;
+      background: #081b36;
+      color: #f4f4e9;
+      cursor: pointer;
+      box-shadow: 4px 4px 0 #06132a;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: .17em;
+      transition: transform .12s, filter .12s;
+    }
+    .lan-button {
+      width: min(352px, 100%);
+      min-height: 42px;
+      margin-top: 8px;
+      border: 2px solid #142b4c;
+      background: #102748;
+      color: #e8faff;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      box-shadow: 3px 3px 0 #06132a;
+    }
+    .lan-button:hover { border-color: var(--cyan); color: var(--cyan); }
+    .sports-row { width: min(352px, 100%); gap: 7px; margin-top: 9px; }
+    .sports-button {
+      min-height: 29px;
+      flex: 1;
+      padding: 0 7px;
+      border: 2px solid #bfdde0;
+      background: #0d2744;
+      color: #edf8ec;
+      text-align: left;
+      font-size: 8px;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 #05152a;
+    }
+    .sports-button small { float: right; color: var(--cyan); }
+    .mode-panel, .toast {
+      position: fixed;
+      z-index: 10;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 3px solid #6be4ed;
+      background: #07172e;
+      color: var(--pale);
+      box-shadow: 5px 5px 0 #031021;
+    }
+    .mode-panel { top: 16px; width: min(360px, calc(100vw - 24px)); padding: 14px; }
+    .mode-panel h2 { margin: 0 0 9px; font-size: 12px; letter-spacing: .12em; }
+    .mode-choice { width: 100%; margin: 4px 0; padding: 10px; border: 1px solid #31516d; background: #102748; text-align: left; cursor: pointer; }
+    .mode-choice strong { color: var(--cyan); font-size: 10px; }
+    .mode-choice small { display: block; margin-top: 4px; color: #a4c4d2; font-size: 8px; }
+    .toast { bottom: 16px; max-width: calc(100vw - 30px); padding: 11px 15px; color: var(--cyan); font-size: 10px; text-align: center; }
 
-    @media (pointer: coarse) {
-      .touch-controls { display: flex; }
-      .hint { margin-top: 12px; }
+    .dive {
+      position: fixed;
+      z-index: 4;
+      inset: 0;
+      overflow: auto;
+      background: transparent;
     }
-    @media (max-width: 480px) {
-      .page { padding-top: 18px; }
-      main { padding-top: 28px; }
-      .game-shell { padding: 6px; }
-      .game-meta { padding: 0 8px; font-size: 9px; }
-      .toolbar { padding-inline: 5px; }
-      .small-button { padding-inline: 7px; }
-      footer { gap: 12px; flex-wrap: wrap; }
+    .dive-art { position: fixed; z-index: 0; }
+    .dive::after {
+      position: fixed;
+      z-index: 0;
+      inset: 0;
+      content: "";
+      background: linear-gradient(180deg, #0879b541 0%, #063e7799 60%, #03172bc9 100%);
+      pointer-events: none;
+    }
+    .dive-hud { position: fixed; z-index: 2; inset: 10px 12px auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 10px; pointer-events: none; }
+    .depth-box, .zone-box, .prompt-box, .hud-tools, .depth-mark {
+      border: 2px solid #06192f;
+      background: #071c38eF;
+      box-shadow: 3px 3px 0 #05152b;
+    }
+    .depth-box { width: fit-content; min-width: 72px; padding: 7px 9px; }
+    .depth-box small, .depth-box strong { display: block; }
+    .depth-box small { color: #a7cfdf; font-size: 8px; letter-spacing: .14em; }
+    .depth-box strong { margin-top: 2px; color: var(--cyan); font-size: 16px; }
+    .zone-box { width: fit-content; max-width: 210px; margin-top: 6px; padding: 7px 9px; }
+    .zone-box strong { display: block; color: var(--cyan); font-size: 9px; letter-spacing: .1em; }
+    .zone-box small { display: block; margin-top: 4px; color: #d7edf0; font-size: 7px; }
+    .prompt-box { min-width: 116px; padding: 7px 11px; text-align: center; }
+    .prompt-box .squares { color: var(--pink); font-size: 12px; letter-spacing: .14em; }
+    .prompt-box small { display: block; margin-top: 3px; color: #b6d2e0; font-size: 7px; letter-spacing: .15em; }
+    .hud-tools { justify-self: end; display: flex; gap: 5px; padding: 4px; pointer-events: auto; }
+    .hud-button { min-width: 28px; min-height: 27px; padding: 3px 6px; border: 1px solid #426385; background: #102747; cursor: pointer; font-size: 9px; }
+    .hud-button:hover { color: var(--pink); }
+    .depth-markers { position: fixed; z-index: 1; top: 34%; right: 9px; display: grid; gap: 30px; }
+    .depth-mark { padding: 4px 5px; color: #d7eff2; font-size: 8px; }
+    .dive-content { position: relative; z-index: 1; min-height: 100svh; padding: 80px 15px 25px; display: grid; place-items: center; }
+    .dive-card {
+      position: relative;
+      width: min(465px, calc(100vw - 30px));
+      min-height: 325px;
+      padding: 24px clamp(17px, 5vw, 32px);
+      border: 3px solid #061a32;
+      background: #071a35f5;
+      text-align: center;
+      box-shadow: 5px 6px 0 #041326, 0 0 42px #04132870;
+    }
+    .card-step { color: #9cb7ce; font-size: 8px; letter-spacing: .18em; text-transform: uppercase; }
+    .card-prompt { margin: 18px 0 18px; color: #f6f7ed; font-size: clamp(20px, 5vw, 27px); line-height: 1.25; text-shadow: 2px 2px #12284a; }
+    .answer-form { display: flex; gap: 6px; }
+    .answer-input { min-width: 0; height: 42px; flex: 1; padding: 0 10px; border: 2px solid #50708c; border-radius: 0; background: #102745; color: white; font-size: 12px; }
+    .answer-input::placeholder { color: #88a6bb; font-size: 9px; }
+    .submit-answer, .next-button, .summary-button {
+      min-height: 42px;
+      padding: 0 15px;
+      border: 2px solid #ff8bb7;
+      background: var(--pink);
+      color: #20192f;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      box-shadow: 2px 2px 0 #32142e;
+    }
+    .submit-answer:hover, .next-button:hover, .summary-button:hover { background: #ff80ac; }
+    .timer-line { height: 3px; margin: 15px 0 0; background: #ffffff25; }
+    .timer-fill { width: 100%; height: 100%; background: var(--cyan); transition: width .1s linear; }
+    .timer-fill.low { background: var(--pink); }
+    .form-note { min-height: 12px; margin: 8px 0 0; color: #f6a0b7; font-size: 8px; }
+    .reveal { display: none; }
+    .dive-card.revealed .question-entry { display: none; }
+    .dive-card.revealed .reveal { display: block; }
+    .reveal-icon { width: 23px; height: 23px; margin: 0 auto 8px; border: 2px solid #5ce5ef; border-radius: 50%; box-shadow: 0 0 12px #5ce5ef77; }
+    .rarity-name { margin: 0 0 9px; color: var(--cyan); font-size: 23px; letter-spacing: .2em; text-shadow: 2px 2px #142441; }
+    .rarity-scale { max-width: 240px; margin: 0 auto 11px; }
+    .scale-gradient { height: 6px; background: linear-gradient(90deg, #62ebef, #8affc5, #ffe295, #ff5592); }
+    #rarity-marker { height: 100%; background: #ffffff90; border-right: 2px solid #fff; box-shadow: 0 0 7px #fff; }
+    .scale-labels { display: flex; justify-content: space-between; margin-top: 4px; color: #c1d5df; font-size: 7px; letter-spacing: .09em; text-transform: uppercase; }
+    .revealed-answer { margin: 13px 0 6px; color: white; font-size: 15px; font-weight: 700; }
+    .answer-points { margin: 0 0 9px; color: var(--yellow); font-size: 11px; }
+    .answer-reaction { min-height: 31px; margin: 0 auto 13px; color: #c0d1df; font-size: 9px; line-height: 1.6; }
+    .next-button { width: 100%; min-height: 43px; }
+    .summary .card-prompt { margin-top: 8px; }
+    .summary-score { margin: 14px 0; color: var(--yellow); font-size: 26px; }
+    .summary-detail { color: #c1d5df; font-size: 9px; line-height: 1.8; }
+    .summary-actions { display: flex; gap: 8px; margin-top: 18px; }
+    .summary-button { flex: 1; }
+    .summary-button.secondary { border-color: #53738d; background: #102745; color: white; }
+    .daily-disclaimer { position: fixed; z-index: 2; bottom: 10px; left: 12px; padding: 6px 8px; border: 1px solid #071c38; background: #061a32cf; color: #b7cfdd; font-size: 7px; }
+
+    .dialog-backdrop { position: fixed; z-index: 12; inset: 0; display: grid; place-items: center; padding: 15px; background: #020b1dc9; }
+    .dialog { position: relative; width: min(460px, 100%); padding: 23px; border: 3px solid #5de5ee; background: #071a35; box-shadow: 5px 5px 0 #020b1d; }
+    .dialog h2 { margin: 0 0 12px; color: var(--cyan); font-size: 17px; letter-spacing: .1em; }
+    .dialog p { color: #d2e2e8; font-size: 10px; line-height: 1.8; }
+    .lan-label { display: block; margin: 11px 0 5px; color: var(--cyan); font-size: 8px; letter-spacing: .12em; text-transform: uppercase; }
+    .lan-input { width: 100%; height: 37px; padding: 0 9px; border: 1px solid #456780; border-radius: 0; background: #102745; color: white; font-size: 11px; }
+    .lan-actions { display: flex; gap: 8px; margin-top: 13px; }
+    .lan-error { min-height: 13px; margin: 9px 0 0 !important; color: #ff91ae !important; }
+    .lan-lobby { margin-top: 13px; padding-top: 12px; border-top: 1px solid #ffffff30; }
+    .room-code-display { display: block; color: var(--yellow); font-size: 27px; letter-spacing: .18em; }
+    .lan-roster { display: grid; gap: 4px; margin-top: 8px; }
+    .lan-player-row { display: flex; justify-content: space-between; gap: 8px; padding: 5px 7px; background: #102745; color: #d9e8ed; font-size: 9px; }
+    .lan-player-row strong { color: var(--cyan); font-weight: 500; }
+    .lan-message { min-height: 13px; margin: 8px 0 !important; color: var(--yellow) !important; }
+    .lan-waiting { padding: 17px 0; color: var(--cyan); }
+    .lan-waiting strong { font-size: 15px; letter-spacing: .14em; }
+    .lan-waiting p { color: #ccdce5; font-size: 10px; }
+    .lan-wait-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px; border-top: 1px solid #ffffff20; color: #d2e2e8; font-size: 9px; }
+    .lan-scoreboard { position: fixed; z-index: 2; bottom: 36px; left: 12px; width: min(190px, 40vw); padding: 8px; border: 2px solid #06192f; background: #071c38eF; box-shadow: 3px 3px 0 #05152b; }
+    .lan-scoreboard > strong { color: var(--yellow); font-size: 9px; letter-spacing: .1em; }
+    .lan-scoreboard > strong span { color: var(--cyan); }
+    #active-roster { display: grid; gap: 3px; margin-top: 5px; }
+    .lan-scoreboard small { display: block; margin-top: 5px; color: #a7cfdf; font-size: 7px; }
+    .lan-scoreboard .lan-player-row { padding: 3px 5px; font-size: 8px; }
+    .tier-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #ffffff20; font-size: 9px; }
+    .tier-row strong { color: var(--yellow); font-weight: 500; }
+    .dialog-close { float: right; border: 1px solid #496883; background: #102745; padding: 6px 9px; cursor: pointer; font-size: 9px; }
+    .toast { position: fixed; z-index: 20; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 10px 14px; border: 2px solid var(--cyan); background: #07172e; color: white; font-size: 9px; text-align: center; }
+    .legal { position: fixed; z-index: 2; right: 14px; bottom: 10px; color: #d2e2e8; font-size: 8px; }
+    .legal a { color: inherit; }
+
+    @media (max-width: 600px) {
+      .hero { min-height: calc(100svh - 50px); padding-top: 35px; }
+      .wordmark { font-size: clamp(39px, 12vw, 67px); }
+      .hero-links { font-size: 7px; }
+      .dive-hud { inset: 8px 7px auto; grid-template-columns: 1fr auto 1fr; gap: 5px; }
+      .depth-box { min-width: 59px; padding: 6px; }
+      .depth-box strong { font-size: 13px; }
+      .zone-box { max-width: 135px; padding: 6px; }
+      .zone-box strong { font-size: 7px; }
+      .zone-box small { font-size: 6px; }
+      .prompt-box { min-width: 94px; padding: 6px; }
+      .prompt-box small { font-size: 6px; }
+      .hud-tools { gap: 2px; padding: 2px; }
+      .hud-button { min-width: 23px; min-height: 24px; padding: 2px 4px; font-size: 7px; }
+      .depth-markers { right: 5px; gap: 27px; }
+      .depth-mark { font-size: 7px; }
+      .dive-content { padding: 112px 10px 35px; }
+      .dive-card { min-height: 300px; padding: 21px 16px; }
+      .answer-form { flex-direction: column; }
+      .answer-input, .submit-answer { width: 100%; flex: initial; }
+      .daily-disclaimer { right: 7px; bottom: 7px; left: 7px; text-align: center; }
+      .lan-scoreboard { bottom: 30px; left: 7px; width: 125px; padding: 5px; }
     }
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
 <body>
-  <div class="page">
-    <header>
-      <div class="brand" aria-label="Krillion">
-        <div class="brand-mark" aria-hidden="true"><span>k</span></div>
-        <span class="brand-name">KRILLION</span>
+  <main class="screen home" id="home-screen">
+    <canvas class="art-canvas" id="surface-art" aria-hidden="true"></canvas>
+    <div class="mode-panel" id="mode-panel" hidden>
+      <h2 id="mode-panel-title">PICK YOUR DIVE</h2>
+      <button class="mode-choice" type="button" data-mode="unlimited"><strong>UNLIMITED DIVE</strong><small>Keep descending through an endless rotation of prompts.</small></button>
+      <button class="mode-choice" type="button" data-mode="nba"><strong>NBA SPORTS DIVE</strong><small>Seven basketball prompts, then keep diving if you want.</small></button>
+      <button class="mode-choice" type="button" data-mode="worldcup"><strong>WORLD CUP DIVE</strong><small>Seven football prompts, then keep diving if you want.</small></button>
+    <button class="mode-choice" type="button" id="lan-mode"><strong>LAN MULTIPLAYER</strong><small>Host or join a room on your local network.</small></button>
+    </div>
+
+    <section class="hero" aria-labelledby="wordmark">
+      <svg class="submarine" viewBox="0 0 32 21" aria-hidden="true">
+        <g shape-rendering="crispEdges">
+          <rect x="12" y="1" width="8" height="3" fill="#19264b"/>
+          <rect x="9" y="4" width="14" height="8" rx="3" fill="#16274c"/>
+          <rect x="12" y="6" width="3" height="3" fill="#65e7f2"/>
+          <rect x="18" y="6" width="3" height="3" fill="#65e7f2"/>
+          <rect x="5" y="8" width="4" height="3" fill="#19264b"/>
+          <rect x="23" y="8" width="4" height="3" fill="#19264b"/>
+          <rect x="7" y="12" width="18" height="3" fill="#182648"/>
+          <rect x="12" y="15" width="2" height="4" fill="#182648"/>
+          <rect x="20" y="15" width="2" height="4" fill="#182648"/>
+          <rect x="2" y="9" width="3" height="2" fill="#ff5796"/>
+          <rect x="27" y="9" width="3" height="2" fill="#ff5796"/>
+        </g>
+      </svg>
+      <h1 class="wordmark" id="wordmark">KRILLION</h1>
+      <div class="hero-links">
+        <span>Endless dive</span><span>·</span><span>LAN multiplayer</span><span>·</span><span>Free archive</span>
+        <button class="browse" id="browse-button" type="button">▧ Browse reference</button>
       </div>
-      <span class="status" id="status">Ready to descend</span>
-    </header>
-
-    <main>
-      <section class="intro" aria-labelledby="title">
-        <div class="eyebrow">A small experiment in going down</div>
-        <h1 id="title">Keep <em>descending.</em></h1>
-        <p>Find a line. Hold it. See where the tunnel takes you.</p>
-      </section>
-
-      <section class="game-shell" aria-label="Endless descent game">
-        <div class="game-meta">
-          <div class="metric">DISTANCE <strong><span id="distance">000000</span> m</strong></div>
-          <div class="metric">PACE <strong id="pace">1.0x</strong></div>
-        </div>
-        <div class="playfield" id="playfield">
-          <canvas id="game" aria-label="Game field. Use the left and right arrow keys to steer." role="img"></canvas>
-          <div class="overlay" id="overlay">
-            <h2 id="overlay-title">The way is down.</h2>
-            <p id="overlay-copy">Steer between the gates. Forever mode is on, so there is no finish and no collision to stop you.</p>
-            <button class="primary" id="start" type="button">BEGIN DESCENT&nbsp; →</button>
-          </div>
-        </div>
-        <div class="toolbar">
-          <div class="mode-control">
-            <span>MODE</span>
-            <strong id="mode-label">FOREVER ON</strong>
-          </div>
-          <div class="toolbar-actions">
-            <button class="small-button" id="mode" type="button" aria-pressed="true">Toggle mode</button>
-            <button class="small-button" id="restart" type="button">Restart ↻</button>
-          </div>
-        </div>
-      </section>
-      <div class="touch-controls" aria-label="Touch controls">
-        <button class="touch-button" type="button" data-steer="-1" aria-label="Steer left">←</button>
-        <button class="touch-button" type="button" data-steer="1" aria-label="Steer right">→</button>
+      <p class="tiny-caption">Play Krillion free · rare valid answers score more</p>
+      <div class="mode-row">
+        <button class="unlimited-button" id="unlimited-button" type="button">
+          <strong>UNLIMITED DIVE　›</strong>
+          <small>PLAY THE FULL ARCHIVE</small>
+        </button>
+        <button class="all-modes-button" id="all-modes-button" type="button">
+          <span class="grid-icon">▦</span>ALL MODES
+        </button>
       </div>
-      <p class="hint">← → / A D to steer&nbsp;&nbsp; · &nbsp;&nbsp;SPACE to pause&nbsp;&nbsp; · &nbsp;&nbsp;R to restart</p>
-    </main>
+      <button class="begin-button" id="begin-button" type="button">✦　BEGIN DESCENT　✦</button>
+      <button class="lan-button" id="lan-button" type="button">▣　LAN MULTIPLAYER</button>
+      <div class="sports-row">
+        <button class="sports-button" type="button" data-mode="nba">🏀 NBA <small>Free ↗</small></button>
+        <button class="sports-button" type="button" data-mode="worldcup">⚽ World Cup <small>Free ↗</small></button>
+      </div>
+    </section>
+    <div class="legal">
+      <a href="https://github.com/rlchisholm-lab/Krillion.2" target="_blank" rel="noopener noreferrer">GitHub</a>
+      · <a href="TERMS.md">Terms</a> · <a href="CODE_OF_CONDUCT.md">Code of conduct</a>
+    </div>
+  </main>
 
-    <footer>
-      <span>AN INDEPENDENT LITTLE DESCENT</span>
-      <span><a href="TERMS.md">Terms</a> &nbsp;·&nbsp; <a href="CODE_OF_CONDUCT.md">Code of conduct</a></span>
-    </footer>
+  <div class="dialog-backdrop" id="lan-dialog" hidden>
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="lan-title">
+      <button class="dialog-close" id="close-lan" type="button">CLOSE ✕</button>
+      <h2 id="lan-title">LOCAL NETWORK DIVE</h2>
+      <p>Host this game on your computer, then have friends on the same Wi-Fi open your host address and enter the room code. At least two divers are needed to start.</p>
+      <label class="lan-label" for="player-name">Diver name</label>
+      <input class="lan-input" id="player-name" maxlength="20" value="Diver" autocomplete="nickname">
+      <label class="lan-label" for="room-code">Room code to join</label>
+      <input class="lan-input" id="room-code" maxlength="6" placeholder="ABC234" autocapitalize="characters">
+      <div class="lan-actions">
+        <button class="summary-button" id="host-room" type="button">HOST A DIVE</button>
+        <button class="summary-button secondary" id="join-room" type="button">JOIN ROOM</button>
+      </div>
+      <p class="lan-error" id="lan-error" role="alert"></p>
+      <div class="lan-lobby" id="lan-lobby" hidden>
+        <p>ROOM CODE</p>
+        <strong class="room-code-display" id="room-code-display"></strong>
+        <p id="lan-share-note"></p>
+        <div class="lan-roster" id="lan-roster"></div>
+        <p class="lan-message" id="lan-message" aria-live="polite"></p>
+        <button class="summary-button" id="start-room" type="button" hidden>START DIVE</button>
+      </div>
+    </section>
   </div>
+
+  <section class="screen dive" id="dive-screen" hidden aria-label="Trivia dive">
+    <canvas class="dive-art" id="underwater-art" aria-hidden="true"></canvas>
+    <div class="dive-hud">
+      <div>
+        <div class="depth-box"><small>DEPTH</small><strong><span id="depth-value">0</span>m</strong></div>
+        <div class="zone-box"><strong id="zone-name">THE SUNLIT ZONE</strong><small id="zone-copy">The surface is still in sight.</small></div>
+      </div>
+      <div class="prompt-box">
+        <span class="squares" id="progress-squares">■ □ □ □ □ □ □</span>
+        <small id="progress-label">PROMPT 1 OF 7</small>
+      </div>
+      <div class="hud-tools">
+        <button class="hud-button" id="sound-button" type="button" aria-label="Toggle sound">◖</button>
+        <button class="hud-button" id="music-button" type="button" aria-label="Toggle music">♫</button>
+        <button class="hud-button" id="quit-button" type="button">QUIT</button>
+      </div>
+    </div>
+    <aside class="lan-scoreboard" id="lan-scoreboard" hidden aria-label="LAN room score">
+      <strong>ROOM <span id="active-room-code"></span></strong>
+      <div id="active-roster"></div>
+      <small id="active-room-status"></small>
+    </aside>
+    <div class="depth-markers" aria-hidden="true">
+      <span class="depth-mark">400m</span>
+      <span class="depth-mark">500m</span>
+      <span class="depth-mark">600m</span>
+    </div>
+    <div class="dive-content">
+      <article class="dive-card" id="dive-card">
+        <div class="question-entry">
+          <div class="card-step" id="card-step">OPEN-ENDED · 25 SECONDS</div>
+          <h2 class="card-prompt" id="question-prompt">Name a pasta dish</h2>
+          <form class="answer-form" id="answer-form">
+            <input class="answer-input" id="answer-input" type="text" maxlength="70" autocomplete="off" placeholder="Type your answer…" aria-label="Your answer" required>
+            <button class="submit-answer" type="submit">DIVE IN</button>
+          </form>
+          <div class="timer-line" aria-label="Time remaining"><div class="timer-fill" id="timer-fill"></div></div>
+          <p class="form-note" id="form-note" aria-live="polite"></p>
+        </div>
+        <div class="lan-waiting" id="lan-waiting" hidden>
+          <strong>ANSWER LOCKED</strong>
+          <p id="lan-waiting-copy">Waiting for the other divers…</p>
+          <div id="lan-round-answers"></div>
+        </div>
+        <div class="reveal" id="reveal" aria-live="polite">
+          <div class="reveal-icon" aria-hidden="true"></div>
+          <h2 class="rarity-name" id="rarity-name">SCHOOLER</h2>
+          <div class="rarity-scale" aria-label="Common to rare">
+            <div class="scale-gradient"><div id="rarity-marker"></div></div>
+            <div class="scale-labels"><span>Common</span><span>Rare</span></div>
+          </div>
+          <p class="revealed-answer" id="revealed-answer"></p>
+          <p class="answer-points" id="answer-points"></p>
+          <p class="answer-reaction" id="answer-reaction"></p>
+          <button class="next-button" id="next-button" type="button">NEXT　›</button>
+        </div>
+        <div class="reveal summary" id="summary" hidden>
+          <div class="card-step">DIVE COMPLETE</div>
+          <h2 class="card-prompt" id="summary-title">DIVE COMPLETE</h2>
+          <div class="summary-score"><span id="summary-score">0</span> PTS</div>
+          <p class="summary-detail" id="summary-detail"></p>
+          <div class="summary-actions">
+            <button class="summary-button secondary" id="home-button" type="button">SURFACE</button>
+            <button class="summary-button" id="endless-button" type="button">KEEP DIVING ›</button>
+          </div>
+        </div>
+      </article>
+    </div>
+    <p class="daily-disclaimer">LOCAL DEMO · RARITY IS ESTIMATED · LAN ROOM SCORES ARE SERVER-CHECKED</p>
+  </section>
+
+  <div class="dialog-backdrop" id="reference-dialog" hidden>
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="reference-title">
+      <button class="dialog-close" id="close-reference" type="button">CLOSE ✕</button>
+      <h2 id="reference-title">RARITY REFERENCE</h2>
+      <p>Unusual valid answers dive deeper. These are the six demo tiers and their point values.</p>
+      <div id="tier-reference"></div>
+      <p>One point equals 10 metres. The local demo estimate is illustrative; it does not use a live community answer pool.</p>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" hidden></div>
+
   <script>
     (() => {
-      const canvas = document.querySelector("#game");
-      const ctx = canvas.getContext("2d");
-      const field = document.querySelector("#playfield");
-      const overlay = document.querySelector("#overlay");
-      const overlayTitle = document.querySelector("#overlay-title");
-      const overlayCopy = document.querySelector("#overlay-copy");
-      const startButton = document.querySelector("#start");
-      const status = document.querySelector("#status");
-      const distanceNode = document.querySelector("#distance");
-      const paceNode = document.querySelector("#pace");
-      const modeButton = document.querySelector("#mode");
-      const modeLabel = document.querySelector("#mode-label");
-      const player = { x: 0.5, y: 0.75, radius: 8, steer: 0 };
-      let gates = [];
-      let distance = 0;
-      let speed = 105;
-      let lastTime = 0;
-      let spawnClock = 0;
-      let running = false;
-      let paused = false;
-      let forever = true;
-      let animationFrame = 0;
-      let width = 0;
-      let height = 0;
+      const duration = 25;
+      const tiers = [
+        { name: "Plankton", points: 10, reaction: "A familiar little answer. The dive begins." },
+        { name: "Minnow", points: 20, reaction: "A little less obvious. Nice choice." },
+        { name: "Schooler", points: 30, reaction: "Respectable. A decent school thought of it too." },
+        { name: "Reef dweller", points: 50, reaction: "Nice find. Not everyone swims this way." },
+        { name: "Abyssal", points: 70, reaction: "Deep cut. You found a rare current." },
+        { name: "One in a Krillion", points: 100, reaction: "Ridiculously rare. Straight to the ocean floor." }
+      ];
+      const dailyDecks = [
+        [
+          { prompt: "a pasta dish", lists: [["spaghetti", "lasagna", "mac and cheese"], ["carbonara", "ravioli"], ["cacio e pepe", "baked ziti"], ["pizzoccheri", "trofie al pesto"], ["pasta alla norcina"], ["su filindeu"]] },
+          { prompt: "a shoe brand", lists: [["nike", "adidas", "converse"], ["vans", "puma"], ["new balance", "asics"], ["karhu", "onitsuka tiger"], ["gola"], ["kronan"]] },
+          { prompt: "a breakfast food", lists: [["pancakes", "eggs", "cereal"], ["toast", "waffles"], ["shakshuka", "granola"], ["kedgeree", "arepa"], ["kaya toast"], ["hongeo"]] },
+          { prompt: "a pizza topping", lists: [["pepperoni", "mushrooms", "olives"], ["pineapple", "sausage"], ["anchovies", "artichoke"], ["nduja", "soppressata"], ["capers"], ["'nduja and honey"]] },
+          { prompt: "a board game", lists: [["monopoly", "chess", "scrabble"], ["catan", "clue"], ["azul", "ticket to ride"], ["carcassonne", "patchwork"], ["tigris and euphrates"], ["khet"]] },
+          { prompt: "an ocean animal", lists: [["dolphin", "shark", "whale"], ["octopus", "sea turtle"], ["manta ray", "jellyfish"], ["nudibranch", "sea cucumber"], ["blobfish"], ["leafy seadragon"]] },
+          { prompt: "a city with a subway", lists: [["new york", "london", "paris"], ["tokyo", "seoul"], ["madrid", "montreal"], ["tashkent", "almaty"], ["pyongyang"], ["novosibirsk"]] }
+        ],
+        [
+          { prompt: "a sandwich", lists: [["blt", "grilled cheese", "club sandwich"], ["pb and j", "tuna melt"], ["banh mi", "reuben"], ["muffuletta", "cemita"], ["francesinha"], ["smorrebrod"]] },
+          { prompt: "a fish", lists: [["salmon", "tuna", "cod"], ["trout", "haddock"], ["halibut", "monkfish"], ["opah", "wolffish"], ["oarfish"], ["barreleye"]] },
+          { prompt: "a musical instrument", lists: [["guitar", "piano", "drums"], ["violin", "trumpet"], ["cello", "theremin"], ["nyckelharpa", "glass harmonica"], ["serpent"], ["crwth"]] },
+          { prompt: "a fruit", lists: [["apple", "banana", "orange"], ["grapes", "watermelon"], ["guava", "persimmon"], ["rambutan", "salak"], ["ackee"], ["miracle berry"]] },
+          { prompt: "a sport", lists: [["soccer", "basketball", "tennis"], ["baseball", "hockey"], ["rugby", "curling"], ["sepak takraw", "kabaddi"], ["bossaball"], ["underwater hockey"]] },
+          { prompt: "a dog breed", lists: [["labrador", "poodle", "bulldog"], ["beagle", "dachshund"], ["shiba inu", "corgi"], ["komondor", "xoloitzcuintli"], ["telomian"], ["new guinea singing dog"]] },
+          { prompt: "an ice cream flavor", lists: [["vanilla", "chocolate", "strawberry"], ["mint chocolate chip", "cookie dough"], ["pistachio", "coffee"], ["ube", "black sesame"], ["burnt honey"], ["mastic"]] }
+        ],
+        [
+          { prompt: "a breakfast cereal", lists: [["cheerios", "corn flakes", "frosted flakes"], ["rice krispies", "granola"], ["grape nuts", "muesli"], ["wheatena", "all bran"], ["farina"], ["wheatabix minis"]] },
+          { prompt: "a soup", lists: [["chicken noodle", "tomato soup", "miso soup"], ["clam chowder", "minestrone"], ["pho", "gazpacho"], ["avgolemono", "salmorejo"], ["waterzooi"], ["sopa de ajo"]] },
+          { prompt: "a pasta shape", lists: [["spaghetti", "penne", "fusilli"], ["farfalle", "macaroni"], ["orecchiette", "cavatappi"], ["cavatelli", "trofie"], ["su filindeu"], ["fregula"]] },
+          { prompt: "a music genre", lists: [["pop", "rock", "hip hop"], ["jazz", "country"], ["reggae", "shoegaze"], ["chiptune", "math rock"], ["zeuhl"], ["lowercase"]] },
+          { prompt: "a card game", lists: [["poker", "solitaire", "uno"], ["go fish", "rummy"], ["bridge", "euchre"], ["skat", "pinochle"], ["tarneeb"], ["belote"]] },
+          { prompt: "something in a backpack", lists: [["book", "notebook", "charger"], ["water bottle", "laptop"], ["umbrella", "headphones"], ["compass", "sewing kit"], ["sextant"], ["field microscope"]] },
+          { prompt: "a dessert", lists: [["cake", "cookies", "ice cream"], ["brownies", "cheesecake"], ["tiramisu", "pavlova"], ["kulfi", "clafoutis"], ["spaghettieis"], ["cranachan"]] }
+        ]
+      ];
+      const sportsDecks = {
+        nba: [
+          { prompt: "an NBA team", lists: [["lakers", "warriors", "bulls"], ["celtics", "knicks"], ["pacers", "suns"], ["grizzlies", "trail blazers"], ["new orleans pelicans"], ["charlotte hornets"]] },
+          { prompt: "an NBA mascot", lists: [["the gorilla", "benny the bull"], ["rocky the mountain lion"], ["moondog", "clutch the bear"], ["burnie", "stuff the magic dragon"], ["rumbles the bison"], ["critter the cricket"]] },
+          { prompt: "a basketball position", lists: [["point guard", "center"], ["shooting guard", "power forward"], ["small forward"], ["point forward"], ["stretch five"], ["combo guard"]] },
+          { prompt: "an NBA arena", lists: [["madison square garden", "td garden"], ["crypto.com arena", "united center"], ["gainbridge fieldhouse"], ["paycom center"], ["golden 1 center"], ["smoothie king center"]] },
+          { prompt: "an NBA award", lists: [["mvp", "rookie of the year"], ["sixth man"], ["defensive player of the year"], ["most improved player"], ["clutch player of the year"], ["teammate of the year"]] },
+          { prompt: "a basketball move", lists: [["dunk", "crossover"], ["pick and roll", "step back"], ["euro step"], ["dream shake"], ["shammgod"], ["hakeem dream shake"]] },
+          { prompt: "an NBA legend", lists: [["michael jordan", "lebron james"], ["kobe bryant", "steph curry"], ["dirk nowitzki"], ["george gervin"], ["pistol pete maravich"], ["dolph schayes"]] }
+        ],
+        worldcup: [
+          { prompt: "a country that has won the World Cup", lists: [["brazil", "germany", "italy"], ["argentina", "france"], ["uruguay", "england"], ["spain"], ["west germany"], ["argentina (1978)"]] },
+          { prompt: "a World Cup host", lists: [["brazil", "russia", "qatar"], ["south africa", "japan"], ["mexico", "sweden"], ["chile"], ["switzerland"], ["uruguay"]] },
+          { prompt: "a famous World Cup player", lists: [["messi", "ronaldo"], ["pele", "maradona"], ["zidane", "ronaldinho"], ["eusebio"], ["just fontaine"], ["jairzinho"]] },
+          { prompt: "a football position", lists: [["striker", "goalkeeper"], ["winger", "center back"], ["sweeper"], ["false nine"], ["regista"], ["inverted wingback"]] },
+          { prompt: "a World Cup stadium", lists: [["maracana", "wembley"], ["azteca", "rose bowl"], ["soccer city"], ["estadio da luz"], ["bourj hammoud stadium"], ["estadio centenario"]] },
+          { prompt: "a football chant", lists: [["ole ole ole", "three lions"], [" allez allez allez", "we are the champions"], ["you'll never walk alone"], ["the saints are coming"], ["vamos vamos argentina"], ["cielito lindo"]] },
+          { prompt: "a football trophy", lists: [["fifa world cup trophy"], ["jules rimet trophy"], ["ballon d'or"], ["golden boot"], ["golden glove"], ["fair play trophy"]] }
+        ]
+      };
 
-      function resize() {
-        const bounds = field.getBoundingClientRect();
-        const ratio = Math.min(window.devicePixelRatio || 1, 2);
-        width = bounds.width;
-        height = bounds.height;
-        canvas.width = Math.round(width * ratio);
-        canvas.height = Math.round(height * ratio);
-        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-        draw();
+      const $ = selector => document.querySelector(selector);
+      const ui = {
+        home: $("#home-screen"), dive: $("#dive-screen"), card: $("#dive-card"),
+        entry: $(".question-entry"), reveal: $("#reveal"), summary: $("#summary"),
+        depth: $("#depth-value"), zone: $("#zone-name"), zoneCopy: $("#zone-copy"),
+        progress: $("#progress-squares"), progressLabel: $("#progress-label"),
+        prompt: $("#question-prompt"), input: $("#answer-input"), timer: $("#timer-fill"),
+        note: $("#form-note"), rarity: $("#rarity-name"), marker: $("#rarity-marker"),
+        answer: $("#revealed-answer"), points: $("#answer-points"), reaction: $("#answer-reaction"),
+        next: $("#next-button"), modal: $("#reference-dialog"), toast: $("#toast"),
+        panel: $("#mode-panel"), panelTitle: $("#mode-panel-title")
+      };
+      const state = {
+        mode: "daily", questions: [], questionIndex: 0, answers: [],
+        deadline: 0, timer: 0, toastTimer: 0, depth: 0, muted: false
+      };
+      const date = new Date();
+      const dateKey = date.toISOString().slice(0, 10);
+      const utcDay = Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86400000);
+      const savedKey = `krillion-daily-v2-${dateKey}`;
+
+      function rng(seed) {
+        let value = seed >>> 0;
+        return () => {
+          value = (value * 1664525 + 1013904223) >>> 0;
+          return value / 4294967296;
+        };
       }
 
-      function makeGate(y = -18) {
-        const gap = Math.max(72, Math.min(115, width * 0.2));
-        const margin = 30 + gap / 2;
-        gates.push({ y, center: margin + Math.random() * Math.max(0, width - margin * 2), gap, hue: Math.random() < 0.5 ? "acid" : "orange" });
-      }
-
-      function draw() {
-        if (!width || !height) return;
-        ctx.clearRect(0, 0, width, height);
-        ctx.save();
-        ctx.globalAlpha = 0.16;
-        ctx.strokeStyle = "#d7ff42";
-        ctx.setLineDash([2, 8]);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(width / 2, 0);
-        ctx.lineTo(width / 2, height);
-        ctx.stroke();
-        ctx.restore();
-
-        for (const gate of gates) {
-          const color = gate.hue === "acid" ? "#d7ff42" : "#ff7654";
-          const gapLeft = gate.center - gate.gap / 2;
-          const gapRight = gate.center + gate.gap / 2;
-          ctx.fillStyle = "#f0efdf";
-          ctx.globalAlpha = 0.82;
-          ctx.fillRect(0, gate.y, Math.max(0, gapLeft), 7);
-          ctx.fillRect(gapRight, gate.y, Math.max(0, width - gapRight), 7);
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = color;
-          ctx.fillRect(Math.max(0, gapLeft - 2), gate.y - 2, 4, 11);
-          ctx.fillRect(Math.min(width - 4, gapRight - 2), gate.y - 2, 4, 11);
+      function drawSurface() {
+        const canvas = $("#surface-art");
+        const ctx = canvas.getContext("2d");
+        canvas.width = 360;
+        canvas.height = 220;
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = "#83e4e9";
+        ctx.fillRect(0, 0, 360, 220);
+        const random = rng(81726);
+        for (let cloud = 0; cloud < 7; cloud++) {
+          const x = Math.floor(random() * 310);
+          const y = Math.floor(random() * 58);
+          ctx.fillStyle = "#f4ffff";
+          ctx.fillRect(x, y + 6, 48, 10);
+          ctx.fillRect(x + 8, y, 27, 21);
+          ctx.fillRect(x + 22, y - 5, 17, 26);
+          ctx.fillStyle = "#c8f7f6";
+          ctx.fillRect(x + 45, y + 9, 8, 6);
         }
-
-        const x = player.x * width;
-        const y = player.y * height;
-        ctx.save();
-        ctx.shadowColor = "#d7ff42";
-        ctx.shadowBlur = 22;
-        ctx.fillStyle = "#d7ff42";
-        ctx.beginPath();
-        ctx.arc(x, y, player.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = "#11120f";
-        ctx.beginPath();
-        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      function showOverlay(title, copy, buttonText) {
-        overlayTitle.textContent = title;
-        overlayCopy.textContent = copy;
-        startButton.textContent = buttonText;
-        overlay.hidden = false;
-      }
-
-      function begin() {
-        if (running && paused) {
-          paused = false;
-          status.textContent = "Descending";
-          overlay.hidden = true;
-          lastTime = performance.now();
-          animationFrame = requestAnimationFrame(tick);
-          return;
+        ctx.fillStyle = "#b4f1ef";
+        ctx.fillRect(0, 98, 360, 10);
+        ctx.fillStyle = "#22b1cd";
+        ctx.fillRect(0, 108, 360, 15);
+        ctx.fillStyle = "#0b75a6";
+        ctx.fillRect(0, 123, 360, 97);
+        for (let row = 0; row < 14; row++) {
+          const y = 124 + row * 7;
+          ctx.fillStyle = row % 3 === 0 ? "#57d9e3" : row % 3 === 1 ? "#278ab4" : "#12618f";
+          for (let x = -18; x < 380; x += 38) {
+            const offset = (row % 2) * 15 + Math.floor(random() * 12);
+            ctx.fillRect(x + offset, y, 26 + Math.floor(random() * 14), row % 3 === 0 ? 2 : 1);
+          }
         }
-        reset();
-        running = true;
-        status.textContent = "Descending";
-        overlay.hidden = true;
-        lastTime = performance.now();
-        animationFrame = requestAnimationFrame(tick);
-      }
-
-      function reset() {
-        cancelAnimationFrame(animationFrame);
-        gates = [];
-        distance = 0;
-        speed = 105;
-        spawnClock = 0;
-        player.x = 0.5;
-        player.steer = 0;
-        running = false;
-        paused = false;
-        makeGate(-30);
-        makeGate(-170);
-        distanceNode.textContent = "000000";
-        paceNode.textContent = "1.0x";
-        draw();
-      }
-
-      function finish() {
-        running = false;
-        status.textContent = "Run ended";
-        showOverlay("A good run.", `You made it ${Math.floor(distance)} metres. There is always another way down.`, "DESCEND AGAIN  →");
-      }
-
-      function tick(now) {
-        if (!running || paused) return;
-        const dt = Math.min((now - lastTime) / 1000, 0.04);
-        lastTime = now;
-        speed = Math.min(105 + distance * 0.055, 285);
-        distance += speed * dt * 0.08;
-        player.x = Math.max(0.06, Math.min(0.94, player.x + player.steer * dt * 0.78));
-        spawnClock += dt;
-        if (spawnClock > Math.max(0.62, 1.18 - distance / 1400)) {
-          spawnClock = 0;
-          makeGate();
+        for (let fish = 0; fish < 18; fish++) {
+          const x = Math.floor(random() * 360);
+          const y = 150 + Math.floor(random() * 65);
+          ctx.fillStyle = fish % 4 === 0 ? "#07365f88" : "#8ce7e755";
+          ctx.fillRect(x, y, 7, 3);
+          ctx.fillRect(x + (fish % 2 ? 7 : -2), y + 1, 2, 1);
         }
-        for (const gate of gates) {
-          gate.y += speed * dt;
-          const playerX = player.x * width;
-          const closeToGate = Math.abs(gate.y + 3.5 - player.y * height) < player.radius + 5;
-          const outsideGap = Math.abs(playerX - gate.center) > gate.gap / 2 - player.radius;
-          if (!forever && closeToGate && outsideGap) {
-            finish();
+        const sub = (x, y, scale) => {
+          ctx.fillStyle = "#14264c";
+          ctx.fillRect(x + 5 * scale, y, 9 * scale, 2 * scale);
+          ctx.fillRect(x + 2 * scale, y + 2 * scale, 16 * scale, 5 * scale);
+          ctx.fillRect(x, y + 4 * scale, 3 * scale, 2 * scale);
+          ctx.fillRect(x + 18 * scale, y + 4 * scale, 3 * scale, 2 * scale);
+          ctx.fillStyle = "#63edf2";
+          ctx.fillRect(x + 6 * scale, y + 3 * scale, 2 * scale, 2 * scale);
+          ctx.fillRect(x + 12 * scale, y + 3 * scale, 2 * scale, 2 * scale);
+          ctx.fillStyle = "#ff5796";
+          ctx.fillRect(x + 8 * scale, y + 7 * scale, 6 * scale, scale);
+        };
+        sub(169, 77, 2);
+      }
+
+      function drawUnderwater() {
+        const canvas = $("#underwater-art");
+        const ctx = canvas.getContext("2d");
+        canvas.width = 360;
+        canvas.height = 640;
+        ctx.imageSmoothingEnabled = false;
+        const gradient = ctx.createLinearGradient(0, 0, 0, 640);
+        gradient.addColorStop(0, "#0874a9");
+        gradient.addColorStop(.45, "#07548a");
+        gradient.addColorStop(1, "#03182f");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, 360, 640);
+        ctx.fillStyle = "#2acde022";
+        for (let x = 25; x < 300; x += 55) ctx.fillRect(x, 0, 12, 340);
+        const random = rng(9811);
+        for (let school = 0; school < 8; school++) {
+          const cx = Math.floor(random() * 320) + 15;
+          const cy = 95 + Math.floor(random() * 400);
+          const count = 5 + Math.floor(random() * 7);
+          for (let i = 0; i < count; i++) {
+            const x = cx + Math.floor(random() * 37) - 18;
+            const y = cy + Math.floor(random() * 23) - 11;
+            ctx.fillStyle = ["#55d8ed", "#ffd77a", "#c5e9e9", "#ff8aa8"][Math.floor(random() * 4)];
+            ctx.fillRect(x, y, 5, 3);
+            ctx.fillRect(x + 4, y + 1, 2, 1);
+            ctx.fillRect(x + 1, y - 1, 2, 1);
+          }
+        }
+        for (const edge of [0, 345]) {
+          for (let plant = 0; plant < 4; plant++) {
+            const base = 205 + plant * 102;
+            ctx.fillStyle = "#209d70";
+            ctx.fillRect(edge + 3, base, 3, 37);
+            ctx.fillRect(edge + (edge ? 0 : 6), base + 7, 3, 15);
+            ctx.fillRect(edge + (edge ? 7 : 0), base + 17, 3, 14);
+            ctx.fillStyle = "#48d693";
+            ctx.fillRect(edge + 3, base - 4, 3, 4);
+          }
+        }
+        for (let bubble = 0; bubble < 35; bubble++) {
+          const x = Math.floor(random() * 360);
+          const y = Math.floor(random() * 640);
+          ctx.fillStyle = "#a9f7f766";
+          ctx.fillRect(x, y, 2, 2);
+          ctx.fillRect(x - 1, y + 1, 1, 2);
+        }
+      }
+
+      function normalize(value) {
+        return value.toLocaleLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^\p{L}\p{N}]/gu, "");
+      }
+
+      function getDeck(mode) {
+        if (mode === "nba" || mode === "worldcup") return sportsDecks[mode].map(item => ({ ...item, category: mode }));
+        const deck = dailyDecks.flat().map(item => ({ ...item, category: "daily" }));
+        if (mode === "unlimited") return deck;
+        const random = rng(utcDay + 20260601);
+        for (let index = deck.length - 1; index > 0; index--) {
+          const target = Math.floor(random() * (index + 1));
+          [deck[index], deck[target]] = [deck[target], deck[index]];
+        }
+        return deck.slice(0, 7);
+      }
+
+      function setDepth(value) {
+        state.depth = value;
+        $("#depth-value").textContent = Math.floor(value).toLocaleString("en");
+        const zone = value < 200 ? ["THE SUNLIT ZONE", "The surface is still in sight."]
+          : value < 1000 ? ["THE TWILIGHT ZONE", "The last blue light is fading."]
+            : value < 4000 ? ["THE MIDNIGHT ZONE", "The sun is a distant memory."]
+              : ["THE ABYSS", "Only the rarest answers reach this deep."];
+        ui.zone.textContent = zone[0];
+        ui.zoneCopy.textContent = zone[1];
+      }
+
+      function showToast(message) {
+        ui.toast.textContent = message;
+        ui.toast.hidden = false;
+        clearTimeout(state.toastTimer);
+        state.toastTimer = window.setTimeout(() => { ui.toast.hidden = true; }, 2500);
+      }
+
+      function updateProgress() {
+        const total = state.questions.length;
+        const current = state.questionIndex + 1;
+        const squares = Array.from({ length: 7 }, (_, index) => {
+          const active = state.mode === "unlimited" ? index === state.questionIndex % 7 : index === state.questionIndex;
+          const done = state.mode !== "unlimited" && index < state.questionIndex;
+          return done ? "■" : active ? "■" : "□";
+        }).join(" ");
+        ui.progress.textContent = squares;
+        ui.progressLabel.textContent = state.mode === "unlimited"
+          ? `PROMPT ${current} · UNLIMITED`
+          : `PROMPT ${Math.min(current, total)} OF ${total}`;
+      }
+
+      function startDive(mode) {
+        state.mode = mode;
+        state.questions = getDeck(mode);
+        state.questionIndex = 0;
+        state.answers = [];
+        state.depth = 0;
+        setDepth(0);
+        ui.home.hidden = true;
+        ui.dive.hidden = false;
+        ui.panel.hidden = true;
+        $("#dive-card").classList.remove("revealed", "summary");
+        ui.reveal.hidden = false;
+        ui.entry.hidden = false;
+        ui.summary.hidden = true;
+        drawUnderwater();
+        if (mode === "daily") {
+          const saved = readSavedDaily();
+          if (saved) {
+            state.answers = saved;
+            state.questionIndex = state.questions.length;
+            state.depth = saved.reduce((sum, answer) => sum + answer.points * 10, 0);
+            setDepth(state.depth);
+            updateProgress();
+            finishDive(true);
             return;
           }
         }
-        gates = gates.filter(gate => gate.y < height + 20);
-        distanceNode.textContent = String(Math.floor(distance)).padStart(6, "0");
-        paceNode.textContent = `${(speed / 105).toFixed(1)}x`;
-        draw();
-        animationFrame = requestAnimationFrame(tick);
+        startQuestion();
       }
 
-      function togglePause() {
-        if (!running) return;
-        paused = !paused;
-        if (paused) {
-          cancelAnimationFrame(animationFrame);
-          status.textContent = "Paused";
-          showOverlay("Take a breath.", "The descent is waiting right here.", "KEEP GOING  →");
-        } else {
-          begin();
+      function readSavedDaily() {
+        try {
+          const saved = localStorage.getItem(savedKey);
+          if (!saved) return null;
+          const answers = JSON.parse(saved);
+          return Array.isArray(answers) && answers.length === 7 &&
+            answers.every(answer => typeof answer.answer === "string" && Number.isFinite(answer.points))
+            ? answers
+            : null;
+        } catch (error) {
+          console.warn("Could not read the saved daily result.", error);
+          showToast("Saved daily results are unavailable in this browser.");
+          return null;
         }
       }
 
-      function setSteer(value) { player.steer = value; }
-      function updateMode() {
-        forever = !forever;
-        modeButton.setAttribute("aria-pressed", String(forever));
-        modeLabel.textContent = forever ? "FOREVER ON" : "COLLISIONS ON";
-        overlayCopy.textContent = forever
-          ? "Steer between the gates. Forever mode is on, so there is no finish and no collision to stop you."
-          : "Steer between the gates. In collision mode, hitting a gate ends your run.";
+      function currentQuestion() {
+        return state.questions[state.questionIndex % state.questions.length];
       }
 
-      startButton.addEventListener("click", begin);
-      document.querySelector("#restart").addEventListener("click", begin);
-      modeButton.addEventListener("click", updateMode);
-      window.addEventListener("resize", resize);
-      window.addEventListener("keydown", event => {
-        if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
-        if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") setSteer(-1);
-        if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") setSteer(1);
-        if (event.key === " " && !event.repeat) togglePause();
-        if (event.key.toLowerCase() === "r") begin();
+      function startQuestion() {
+        const question = currentQuestion();
+        updateProgress();
+        $("#card-step").textContent = state.mode === "unlimited" ? "UNLIMITED DIVE · 25 SECONDS" : "OPEN-ENDED · 25 SECONDS";
+        ui.prompt.textContent = `Name ${question.prompt}`;
+        ui.input.value = "";
+        ui.note.textContent = "";
+        ui.card.classList.remove("revealed");
+        ui.reveal.hidden = false;
+        ui.summary.hidden = true;
+        ui.entry.hidden = false;
+        ui.input.focus({ preventScroll: true });
+        state.deadline = Date.now() + duration * 1000;
+        updateTimer();
+        clearInterval(state.timer);
+        state.timer = window.setInterval(updateTimer, 100);
+      }
+
+      function updateTimer() {
+        if (ui.dive.hidden || ui.card.classList.contains("revealed")) return;
+        const remaining = Math.max(0, (state.deadline - Date.now()) / 1000);
+        ui.timer.style.width = `${remaining / duration * 100}%`;
+        ui.timer.classList.toggle("low", remaining <= 6);
+        if (remaining <= 0) submitAnswer(ui.input.value, true);
+      }
+
+      function classify(answer, question) {
+        const normalized = normalize(answer);
+        const lists = question.lists || [];
+        const exactTier = lists.findIndex(list => list.some(item => normalize(item) === normalized));
+        if (exactTier >= 0) return exactTier;
+        // Offline mode has no answer pool for assigning an actual rarity.
+        return 2;
+      }
+
+      function submitAnswer(rawAnswer, timedOut = false) {
+        if (ui.dive.hidden || ui.card.classList.contains("revealed")) return;
+        const submitted = rawAnswer.trim().replace(/\s+/g, " ");
+        const valid = /^[\p{L}\p{N}][\p{L}\p{N}\s&'’.-]*$/u.test(submitted);
+        const answer = timedOut && !valid ? "" : submitted;
+        if (!timedOut && answer.length < 2) {
+          ui.note.textContent = "Type an answer with at least two characters.";
+          ui.input.focus();
+          return;
+        }
+        if (answer && !valid) {
+          ui.note.textContent = "Use words, numbers, spaces, or simple punctuation.";
+          ui.input.focus();
+          return;
+        }
+        clearInterval(state.timer);
+        const tierIndex = answer ? classify(answer, currentQuestion()) : -1;
+        const tier = tiers[tierIndex];
+        const points = tier ? tier.points : 0;
+        const result = { prompt: currentQuestion().prompt, answer, tier: tier ? tier.name : "No answer", points };
+        state.answers.push(result);
+        setDepth(state.depth + points * 10);
+        $("#rarity-name").textContent = tier ? tier.name.toUpperCase() : "NO ANSWER";
+        $("#rarity-marker").style.width = `${Math.max(8, (tierIndex + 1) / tiers.length * 100)}%`;
+        ui.answer.textContent = answer ? `“${answer}”` : "No answer submitted";
+        ui.points.textContent = points ? `+${points} PTS · SINK ${points * 10}m` : "0 PTS · KEEP DIVING";
+        ui.reaction.textContent = timedOut ? "Time slipped by with the current." : tier ? tier.reaction : "Take another swing at the next one.";
+        $("#next-button").textContent = state.mode !== "unlimited" && state.questionIndex === state.questions.length - 1 ? "SEE DIVE RESULTS　›" : "NEXT　›";
+        ui.entry.hidden = true;
+        ui.card.classList.add("revealed");
+        ui.input.blur();
+      }
+
+      function finishDive(saved = false) {
+        clearInterval(state.timer);
+        const total = state.answers.reduce((sum, item) => sum + item.points, 0);
+        $("#summary-title").textContent = state.mode === "daily" ? "TODAY'S DIVE" : `${state.mode.toUpperCase()} DIVE`;
+        $("#summary-score").textContent = total;
+        $("#summary-detail").textContent = saved
+          ? `Today's dive is already complete · ${total * 10} metres. Come back after the next UTC reset.`
+          : `${state.answers.length} prompts · ${total * 10} metres descended. ${
+            state.mode === "daily" ? "Your local daily result is saved on this device." : "No finish line in an unlimited dive."
+          }`;
+        ui.entry.hidden = true;
+        ui.reveal.hidden = true;
+        ui.summary.hidden = false;
+        ui.card.classList.add("summary");
+        ui.card.classList.add("revealed");
+        if (state.mode === "daily" && !saved) {
+          try {
+            localStorage.setItem(savedKey, JSON.stringify(state.answers));
+          } catch (error) {
+            console.warn("Could not save this daily result.", error);
+            $("#summary-detail").textContent = `${state.answers.length} prompts · ${total * 10} metres descended. Your browser could not save this local result.`;
+          }
+        }
+      }
+
+      function advance() {
+        state.questionIndex += 1;
+        if (state.mode !== "unlimited" && state.questionIndex >= state.questions.length) {
+          finishDive();
+          return;
+        }
+        startQuestion();
+      }
+
+      function openModePanel(title = "PICK YOUR DIVE") {
+        ui.panelTitle.textContent = title;
+        ui.panel.hidden = !ui.panel.hidden;
+      }
+
+      function dailyStreak() {
+        let streak = 0;
+        let day = utcDay;
+        try {
+          const todayKey = `krillion-daily-v2-${new Date(day * 86400000).toISOString().slice(0, 10)}`;
+          if (!localStorage.getItem(todayKey)) day -= 1;
+          while (streak < 365) {
+            const key = `krillion-daily-v2-${new Date(day * 86400000).toISOString().slice(0, 10)}`;
+            if (!localStorage.getItem(key)) break;
+            streak += 1;
+            day -= 1;
+          }
+          return streak;
+        } catch (error) {
+          console.warn("Could not read the local streak.", error);
+          return null;
+        }
+      }
+
+      function populateReference() {
+        const root = $("#tier-reference");
+        root.replaceChildren();
+        tiers.forEach(tier => {
+          const row = document.createElement("div");
+          row.className = "tier-row";
+          const name = document.createElement("span");
+          name.textContent = tier.name;
+          const points = document.createElement("strong");
+          points.textContent = `${tier.points} pts · ${tier.points * 10}m`;
+          row.append(name, points);
+          root.append(row);
+        });
+      }
+
+      $("#begin-button").addEventListener("click", () => startDive("daily"));
+      $("#unlimited-button").addEventListener("click", () => startDive("unlimited"));
+      $("#all-modes-button").addEventListener("click", () => openModePanel());
+      $("#sports-button").addEventListener("click", () => openModePanel("CHOOSE A SPORTS DIVE"));
+      $("#other-games-button").addEventListener("click", () => openModePanel("OTHER DIVE MODES"));
+      $("#adfree-button").addEventListener("click", () => showToast("This independent demo is free and has no ads or subscriptions."));
+      $("#language-button").addEventListener("click", () => showToast("English is the only language in this demo."));
+      $("#community-button").addEventListener("click", () => showToast("Community links are not configured for this independent demo."));
+      $("#streak-button").addEventListener("click", () => {
+        const streak = dailyStreak();
+        showToast(streak === null ? "Local streak data is unavailable in this browser." : `Your local daily streak: ${streak} day${streak === 1 ? "" : "s"}.`);
       });
-      window.addEventListener("keyup", event => {
-        if (["ArrowLeft", "a", "A"].includes(event.key) && player.steer < 0) setSteer(0);
-        if (["ArrowRight", "d", "D"].includes(event.key) && player.steer > 0) setSteer(0);
+      document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => startDive(button.dataset.mode)));
+      $("#browse-button").addEventListener("click", () => {
+        populateReference();
+        ui.modal.hidden = false;
       });
-      window.addEventListener("blur", () => { if (running && !paused) togglePause(); });
-      document.querySelectorAll("[data-steer]").forEach(button => {
-        const value = Number(button.dataset.steer);
-        button.addEventListener("pointerdown", event => { event.preventDefault(); setSteer(value); });
-        for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
-          button.addEventListener(type, () => { if (player.steer === value) setSteer(0); });
+      $("#close-reference").addEventListener("click", () => { ui.modal.hidden = true; });
+      ui.modal.addEventListener("click", event => { if (event.target === ui.modal) ui.modal.hidden = true; });
+      $("#answer-form").addEventListener("submit", event => {
+        event.preventDefault();
+        submitAnswer(ui.input.value);
+      });
+      $("#next-button").addEventListener("click", () => {
+        if (state.mode !== "unlimited" && state.questionIndex === state.questions.length - 1) finishDive();
+        else advance();
+      });
+      $("#quit-button").addEventListener("click", () => {
+        clearInterval(state.timer);
+        ui.dive.hidden = true;
+        ui.home.hidden = false;
+        ui.panel.hidden = true;
+      });
+      $("#home-button").addEventListener("click", () => {
+        ui.dive.hidden = true;
+        ui.home.hidden = false;
+      });
+      $("#endless-button").addEventListener("click", () => startDive("unlimited"));
+      $("#sound-button").addEventListener("click", event => {
+        state.muted = !state.muted;
+        event.currentTarget.textContent = state.muted ? "×" : "◖";
+        showToast(state.muted ? "Sound effects muted." : "Sound effects enabled.");
+      });
+      $("#music-button").addEventListener("click", () => showToast("No music track is included in this demo."));
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          ui.modal.hidden = true;
+          ui.panel.hidden = true;
         }
       });
-      resize();
-      reset();
+
+      drawSurface();
+      drawUnderwater();
+      $("#begin-button").textContent = `✦　BEGIN DESCENT　✦`;
     })();
   </script>
 </body>
