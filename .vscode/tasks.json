@@ -76,6 +76,28 @@
 			],
 			"isBackground": true,
 			"problemMatcher": []
+		},
+		{
+			"label": "Verify Krillion scoring API (port 8000)",
+			"type": "shell",
+			"command": "python3",
+			"args": [
+				"-c",
+				"import json, urllib.request; response = urllib.request.urlopen(\"http://127.0.0.1:8000/api/health\", timeout=3); data = json.load(response); assert data.get(\"ok\") and data.get(\"multiplayer\") == \"lan\", data; print(\"Scoring API responds:\", data)"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Initialize Krillion scoring database",
+			"type": "shell",
+			"command": "python3",
+			"args": [
+				"-c",
+				"from scoring import connect, DATABASE; connection = connect(); connection.close(); print(\"SQLite scoring database ready:\", DATABASE)"
+			],
+			"isBackground": false,
+			"problemMatcher": []
 		}
 	]
 }
