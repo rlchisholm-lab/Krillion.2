@@ -21,13 +21,21 @@ community answer rankings. LAN rooms and scores are held in memory by the
 person hosting the Python server and are lost when that server stops. The
 Project does not need an account.
 
-The independent demo uses a small local answer reference to estimate rarity.
-Answers are not fact-checked, and scores are not based on other players'
-submissions. Unlimited Dive and the optional NBA and World Cup modes are
-available without accounts. In LAN rooms, the host's server checks answer
-format and calculates scores, but participants should only join rooms hosted
-by someone they trust on their local network. Unknown answers receive the
-Schooler tier in this local demo; this is not a live rarity calculation.
+The independent demo uses a small local answer reference to estimate rarity
+unless the host imports corpus frequency counts. Such counts are ranked within
+each prompt and source; they are not live crowd rankings. Answers are not
+fact-checked, and scores are not based on other players' submissions. Unlimited
+Dive and the optional NBA and World Cup modes are available without accounts.
+In LAN rooms, the host's server checks answer format and calculates scores,
+but participants should only join rooms hosted by someone they trust on their
+local network.
+
+The host's SQLite database may retain answers awaiting manual review and any
+imported frequency reference data. The host is responsible for protecting
+that database and deciding how long to keep it. No answers are sent to an LLM
+or other external service by default. Unknown answers receive a provisional
+Schooler tier and enter the manual-review queue; this is not a live rarity
+calculation.
 
 ## Disclaimers and liability
 
