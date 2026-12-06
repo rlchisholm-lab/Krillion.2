@@ -8,6 +8,7 @@ import json
 import re
 import secrets
 import socket
+import sqlite3
 import string
 import threading
 import time
@@ -15,6 +16,8 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+
+from scoring import DATABASE, score_answer as score_from_database
 
 
 ROOT = Path(__file__).resolve().parent
@@ -55,12 +58,14 @@ def clean_questions(value: object) -> list[dict]:
             raise ApiError(400, "Invalid prompt data.")
         prompt = question.get("prompt")
         lists = question.get("lists")
+        scoring_mode = question.get("scoring_mode", "frequency")
         if (
             not isinstance(prompt, str)
             or not prompt.strip()
             or len(prompt) > 100
             or not isinstance(lists, list)
             or len(lists) != len(TIERS)
+            or scoring_mode not in ("frequency", "hybrid")
         ):
             raise ApiError(400, "Invalid prompt data.")
         clean_lists = []
@@ -70,7 +75,11 @@ def clean_questions(value: object) -> list[dict]:
             if any(not isinstance(item, str) or len(item) > 70 for item in entries):
                 raise ApiError(400, "Invalid answer reference.")
             clean_lists.append(entries)
-        questions.append({"prompt": prompt.strip(), "lists": clean_lists})
+        questions.append({
+            "prompt": prompt.strip(),
+            "lists": clean_lists,
+            "scoring_mode": scoring_mode,
+        })
     return questions
 
 
@@ -79,13 +88,15 @@ def normalize_answer(value: str) -> str:
 
 
 def score_answer(answer: str, question: dict) -> tuple[str, int]:
-    normalized = normalize_answer(answer)
-    if normalized:
-        for index, entries in enumerate(question["lists"]):
-            if any(normalize_answer(entry) == normalized for entry in entries):
-                return TIERS[index]
-        return TIERS[2]
-    return "No answer", 0
+    result = score_from_database(
+        DATABASE,
+        question["prompt"],
+        answer,
+        question["lists"],
+        question.get("scoring_mode", "frequency"),
+        accept_uncorrected=True,
+    )
+    return result["tier"], result["points"]
 
 
 def room_snapshot(room: dict, player_id: str) -> dict:
@@ -182,6 +193,9 @@ class GameHandler(SimpleHTTPRequestHandler):
             if parsed.path == "/api/rooms":
                 self.create_room(payload)
                 return
+            if parsed.path == "/api/score":
+                self.score_solo(payload)
+                return
             match = re.fullmatch(
                 r"/api/rooms/([A-Z2-9]{6})/(join|start|answer|next|leave)",
                 parsed.path,
@@ -203,6 +217,9 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(error.status, {"error": str(error)})
         except (json.JSONDecodeError, UnicodeDecodeError):
             self.send_json(400, {"error": "Request must contain valid JSON."})
+        except sqlite3.Error as error:
+            print(f"Scoring database error: {error}")
+            self.send_json(500, {"error": "The scoring database is unavailable."})
 
     def read_json(self) -> dict:
         raw_length = self.headers.get("Content-Length", "")
@@ -276,6 +293,36 @@ class GameHandler(SimpleHTTPRequestHandler):
                 "room": room_snapshot(room, player_id),
             })
 
+    def score_solo(self, payload: dict) -> None:
+        prompt = payload.get("prompt")
+        answer = payload.get("answer", "")
+        scoring_mode = payload.get("scoring_mode", "frequency")
+        question_data = {
+            "prompt": prompt,
+            "lists": payload.get("lists"),
+            "scoring_mode": scoring_mode,
+        }
+        questions = clean_questions([question_data])
+        if not isinstance(answer, str) or len(answer) > 70:
+            raise ApiError(400, "Answers must be 70 characters or fewer.")
+        if answer and (
+            len(answer) < 2
+            or not re.fullmatch(r"[\w\s&'’.-]+", answer, re.UNICODE)
+        ):
+            raise ApiError(400, "Use words, numbers, spaces, or simple punctuation.")
+        if scoring_mode not in ("frequency", "hybrid"):
+            raise ApiError(400, "Invalid scoring mode.")
+        answer = " ".join(answer.split())
+        result = score_from_database(
+            DATABASE,
+            questions[0]["prompt"],
+            answer,
+            questions[0]["lists"],
+            scoring_mode,
+            accept_uncorrected=payload.get("accept_uncorrected") is True,
+        )
+        self.send_json(200, result)
+
     def get_room(self, code: str, player_id: str) -> None:
         with ROOM_LOCK:
             room = ROOMS.get(code)
@@ -336,7 +383,18 @@ class GameHandler(SimpleHTTPRequestHandler):
                 room_snapshot(room, player_id)
                 raise ApiError(409, "Time is up for this round.")
             question = room["questions"][room["round"] % len(room["questions"])]
-            tier, points = score_answer(answer, question)
+            score = score_from_database(
+                DATABASE,
+                question["prompt"],
+                answer,
+                question["lists"],
+                question.get("scoring_mode", "frequency"),
+                accept_uncorrected=payload.get("accept_uncorrected") is True,
+            )
+            if "suggestion" in score:
+                self.send_json(200, score)
+                return
+            tier, points = score["tier"], score["points"]
             player = room["players"][player_id]
             player["score"] += points
             room["answers"][player_id] = {
@@ -344,6 +402,8 @@ class GameHandler(SimpleHTTPRequestHandler):
                 "tier": tier,
                 "points": points,
                 "score": player["score"],
+                "review_required": score["review_required"],
+                "scoring_source": score["source"],
             }
             if len(room["answers"]) == len(room["players"]):
                 room["phase"] = "reveal"

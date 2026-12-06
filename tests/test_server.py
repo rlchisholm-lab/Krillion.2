@@ -1,16 +1,21 @@
 import json
 import threading
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
 from functools import partial
+from pathlib import Path
 
+import server
 from server import GameHandler, GameServer
 
 
 class LanRoomTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.temp_dir = tempfile.TemporaryDirectory()
+        server.DATABASE = Path(cls.temp_dir.name) / "test.sqlite3"
         handler = partial(GameHandler, directory=".")
         cls.server = GameServer(("127.0.0.1", 0), handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
@@ -22,6 +27,7 @@ class LanRoomTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=2)
+        cls.temp_dir.cleanup()
 
     def request(self, path, payload=None):
         data = None if payload is None else json.dumps(payload).encode("utf-8")
@@ -117,6 +123,38 @@ class LanRoomTests(unittest.TestCase):
         )
         self.assertEqual(status, 409)
         self.assertIn("not accepting", error["error"])
+
+    def test_solo_endpoint_suggests_correction_and_scores_confirmed_answer(self):
+        payload = {
+            "prompt": "a typo test",
+            "lists": [["spaghetti"], [], [], [], [], []],
+            "scoring_mode": "frequency",
+            "answer": "spagheti",
+        }
+        status, suggestion = self.request("/api/score", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(suggestion["suggestion"], "spaghetti")
+
+        payload["answer"] = "spaghetti"
+        payload["accept_uncorrected"] = True
+        status, result = self.request("/api/score", payload)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["tier"], "Plankton")
+        self.assertFalse(result["review_required"])
+
+    def test_solo_unknown_answer_is_marked_for_review(self):
+        status, result = self.request(
+            "/api/score",
+            {
+                "prompt": "a review test",
+                "lists": [["known"], [], [], [], [], []],
+                "scoring_mode": "hybrid",
+                "answer": "unlisted answer",
+            },
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(result["review_required"])
+        self.assertEqual(result["source"], "Provisional Schooler score")
 
 
 if __name__ == "__main__":

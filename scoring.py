@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""SQLite-backed answer references, corpus frequencies, and review queue."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import difflib
+import json
+import sqlite3
+import sys
+import time
+from pathlib import Path
+from typing import Optional
+
+
+ROOT = Path(__file__).resolve().parent
+DATABASE = ROOT / "krillion.sqlite3"
+TIERS = (
+    ("Plankton", 10),
+    ("Minnow", 20),
+    ("Schooler", 30),
+    ("Reef dweller", 50),
+    ("Abyssal", 70),
+    ("One in a Krillion", 100),
+)
+
+
+def normalize_answer(value: str) -> str:
+    return "".join(character for character in value.casefold() if character.isalnum())
+
+
+def connect(database: Path = DATABASE) -> sqlite3.Connection:
+    connection = sqlite3.connect(database)
+    connection.row_factory = sqlite3.Row
+    connection.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS answer_reference (
+            prompt TEXT NOT NULL,
+            normalized_answer TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            tier_index INTEGER NOT NULL CHECK (tier_index BETWEEN 0 AND 5),
+            PRIMARY KEY (prompt, normalized_answer)
+        );
+        CREATE TABLE IF NOT EXISTS answer_frequency (
+            prompt TEXT NOT NULL,
+            normalized_answer TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            occurrences INTEGER NOT NULL CHECK (occurrences > 0),
+            source TEXT NOT NULL,
+            PRIMARY KEY (prompt, normalized_answer, source)
+        );
+        CREATE TABLE IF NOT EXISTS answer_review (
+            id INTEGER PRIMARY KEY,
+            prompt TEXT NOT NULL,
+            normalized_answer TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'resolved')),
+            resolved_tier INTEGER CHECK (resolved_tier BETWEEN 0 AND 5),
+            created_at REAL NOT NULL,
+            UNIQUE (prompt, normalized_answer)
+        );
+        """
+    )
+    return connection
+
+
+def register_question(
+    connection: sqlite3.Connection, prompt: str, lists: list[list[str]]
+) -> None:
+    for tier_index, answers in enumerate(lists):
+        for answer in answers:
+            normalized = normalize_answer(answer)
+            if normalized:
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO answer_reference
+                    (prompt, normalized_answer, answer, tier_index)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (prompt, normalized, answer, tier_index),
+                )
+
+
+def suggest_answer(
+    connection: sqlite3.Connection, prompt: str, answer: str
+) -> Optional[str]:
+    normalized = normalize_answer(answer)
+    if len(normalized) < 4:
+        return None
+    rows = connection.execute(
+        """
+        SELECT answer, normalized_answer FROM answer_reference
+        WHERE prompt = ?
+        """,
+        (prompt,),
+    ).fetchall()
+    candidates = [
+        row["answer"]
+        for row in rows
+        if abs(len(row["normalized_answer"]) - len(normalized)) <= 1
+    ]
+    matches = difflib.get_close_matches(
+        normalized,
+        [
+            row["normalized_answer"]
+            for row in rows
+            if abs(len(row["normalized_answer"]) - len(normalized)) <= 1
+        ],
+        n=1,
+        cutoff=0.82,
+    )
+    if not matches or matches[0] == normalized:
+        return None
+    return next(
+        row["answer"] for row in rows if row["normalized_answer"] == matches[0]
+    )
+
+
+def _frequency_tier(
+    connection: sqlite3.Connection, prompt: str, normalized: str
+) -> Optional[tuple[int, str]]:
+    matches = connection.execute(
+        """
+        SELECT occurrences, source FROM answer_frequency
+        WHERE prompt = ? AND normalized_answer = ?
+        ORDER BY occurrences DESC
+        """,
+        (prompt, normalized),
+    ).fetchall()
+    if not matches:
+        return None
+
+    tier_indexes = []
+    sources = []
+    for match in matches:
+        source = match["source"]
+        counts = [
+            row["occurrences"]
+            for row in connection.execute(
+                """
+                SELECT occurrences FROM answer_frequency
+                WHERE prompt = ? AND source = ?
+                """,
+                (prompt, source),
+            )
+        ]
+        rarer_rank = sum(count > match["occurrences"] for count in counts)
+        tier_indexes.append(
+            min(5, rarer_rank * 5 // max(1, len(counts) - 1))
+        )
+        sources.append(source)
+    tier_index = round(sum(tier_indexes) / len(tier_indexes))
+    return tier_index, f"Frequency database ({', '.join(sorted(sources))})"
+
+
+def _queue_review(
+    connection: sqlite3.Connection, prompt: str, normalized: str, answer: str
+) -> None:
+    connection.execute(
+        """
+        INSERT OR IGNORE INTO answer_review
+        (prompt, normalized_answer, answer, created_at)
+        VALUES (?, ?, ?, ?)
+        """,
+        (prompt, normalized, answer, time.time()),
+    )
+
+
+def score_answer(
+    database: Path,
+    prompt: str,
+    answer: str,
+    lists: list[list[str]],
+    scoring_mode: str = "frequency",
+    accept_uncorrected: bool = False,
+) -> dict:
+    connection = connect(database)
+    try:
+        register_question(connection, prompt, lists)
+        normalized = normalize_answer(answer)
+        if not normalized:
+            connection.commit()
+            return {
+                "tier": "No answer",
+                "points": 0,
+                "source": "No answer",
+                "review_required": False,
+            }
+
+        if not accept_uncorrected:
+            suggestion = suggest_answer(connection, prompt, answer)
+            if suggestion:
+                connection.commit()
+                return {"suggestion": suggestion}
+
+        exact = connection.execute(
+            """
+            SELECT tier_index FROM answer_reference
+            WHERE prompt = ? AND normalized_answer = ?
+            """,
+            (prompt, normalized),
+        ).fetchone()
+        reviewed = connection.execute(
+            """
+            SELECT resolved_tier FROM answer_review
+            WHERE prompt = ? AND normalized_answer = ? AND status = 'resolved'
+            """,
+            (prompt, normalized),
+        ).fetchone()
+        if reviewed:
+            tier_index = reviewed["resolved_tier"]
+            source = "Manual review"
+            needs_review = False
+        else:
+            frequency = _frequency_tier(connection, prompt, normalized)
+            if frequency:
+                tier_index, source = frequency
+                needs_review = scoring_mode == "hybrid"
+            elif exact:
+                tier_index = exact["tier_index"]
+                source = "Curated reference (no corpus frequency imported)"
+                needs_review = scoring_mode == "hybrid"
+            else:
+                tier_index = 2
+                source = "Provisional Schooler score"
+                needs_review = True
+
+        if needs_review:
+            _queue_review(connection, prompt, normalized, answer)
+
+        connection.commit()
+        tier, points = TIERS[tier_index]
+        return {
+            "tier": tier,
+            "points": points,
+            "source": source,
+            "review_required": needs_review,
+        }
+    finally:
+        connection.close()
+
+
+def import_frequency_file(database: Path, filename: Path) -> int:
+    with filename.open("r", encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter="\t")
+        required = {"prompt", "answer", "occurrences", "source"}
+        if not reader.fieldnames or not required.issubset(reader.fieldnames):
+            raise ValueError(
+                "TSV must have prompt, answer, occurrences, and source columns."
+            )
+        entries = []
+        for line_number, row in enumerate(reader, start=2):
+            prompt = (row["prompt"] or "").strip()
+            answer = (row["answer"] or "").strip()
+            source = (row["source"] or "").strip()
+            try:
+                occurrences = int(row["occurrences"])
+            except (TypeError, ValueError) as error:
+                raise ValueError(
+                    f"Invalid occurrence count on line {line_number}."
+                ) from error
+            if not prompt or not answer or not source or occurrences < 1:
+                raise ValueError(f"Invalid frequency entry on line {line_number}.")
+            entries.append(
+                (prompt, normalize_answer(answer), answer, occurrences, source)
+            )
+    connection = connect(database)
+    try:
+        connection.executemany(
+            """
+            INSERT INTO answer_frequency
+            (prompt, normalized_answer, answer, occurrences, source)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(prompt, normalized_answer, source) DO UPDATE SET
+                answer = excluded.answer,
+                occurrences = excluded.occurrences
+            """,
+            entries,
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return len(entries)
+
+
+def list_reviews(database: Path) -> list[dict]:
+    connection = connect(database)
+    try:
+        return [
+            dict(row)
+            for row in connection.execute(
+                """
+                SELECT id, prompt, answer, status, created_at
+                FROM answer_review WHERE status = 'pending'
+                ORDER BY id
+                """
+            )
+        ]
+    finally:
+        connection.close()
+
+
+def resolve_review(database: Path, review_id: int, tier_name: str) -> None:
+    tier_names = [tier[0].casefold() for tier in TIERS]
+    try:
+        tier_index = tier_names.index(tier_name.casefold())
+    except ValueError as error:
+        raise ValueError("Choose one of the six displayed rarity tiers.") from error
+
+    connection = connect(database)
+    try:
+        row = connection.execute(
+            """
+            SELECT prompt, normalized_answer, answer FROM answer_review
+            WHERE id = ? AND status = 'pending'
+            """,
+            (review_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Pending review not found.")
+        connection.execute(
+            """
+            INSERT INTO answer_reference
+            (prompt, normalized_answer, answer, tier_index)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(prompt, normalized_answer) DO UPDATE SET
+                answer = excluded.answer, tier_index = excluded.tier_index
+            """,
+            (row["prompt"], row["normalized_answer"], row["answer"], tier_index),
+        )
+        connection.execute(
+            """
+            UPDATE answer_review SET status = 'resolved', resolved_tier = ?
+            WHERE id = ?
+            """,
+            (tier_index, review_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    importer = commands.add_parser("import-frequency", help="Import a corpus TSV.")
+    importer.add_argument("filename", type=Path)
+    commands.add_parser("review", help="List answers awaiting manual review.")
+    resolver = commands.add_parser("resolve", help="Resolve one review entry.")
+    resolver.add_argument("review_id", type=int)
+    resolver.add_argument("tier", choices=[tier[0] for tier in TIERS])
+    args = parser.parse_args()
+    try:
+        if args.command == "import-frequency":
+            count = import_frequency_file(DATABASE, args.filename)
+            print(f"Imported or updated {count} frequency entries.")
+        elif args.command == "review":
+            print(json.dumps(list_reviews(DATABASE), indent=2))
+        else:
+            resolve_review(DATABASE, args.review_id, args.tier)
+            print(f"Resolved review {args.review_id} as {args.tier}.")
+    except (OSError, sqlite3.Error, ValueError) as error:
+        print(f"Scoring database error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

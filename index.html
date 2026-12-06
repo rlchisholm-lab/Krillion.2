@@ -304,6 +304,8 @@
     .timer-fill { width: 100%; height: 100%; background: var(--cyan); transition: width .1s linear; }
     .timer-fill.low { background: var(--pink); }
     .form-note { min-height: 12px; margin: 8px 0 0; color: #f6a0b7; font-size: 8px; }
+    .correction-actions { display: flex; justify-content: center; gap: 7px; margin-top: 6px; }
+    .correction-actions button { padding: 5px 8px; border: 1px solid #6be4ed; background: #102745; color: var(--cyan); cursor: pointer; font-size: 8px; }
     .reveal { display: none; }
     .dive-card.revealed .question-entry { display: none; }
     .dive-card.revealed .reveal { display: block; }
@@ -502,6 +504,10 @@
           </form>
           <div class="timer-line" aria-label="Time remaining"><div class="timer-fill" id="timer-fill"></div></div>
           <p class="form-note" id="form-note" aria-live="polite"></p>
+          <div class="correction-actions" id="correction-actions" hidden>
+            <button type="button" id="accept-correction">USE CORRECTION</button>
+            <button type="button" id="keep-answer">KEEP MY ANSWER</button>
+          </div>
         </div>
         <div class="lan-waiting" id="lan-waiting" hidden>
           <strong>ANSWER LOCKED</strong>
@@ -627,8 +633,10 @@
       const state = {
         mode: "unlimited", questions: [], questionIndex: 0, answers: [],
         deadline: 0, timer: 0, depth: 0,
-        lan: null, lanPoll: 0, lanPolling: false, lastLanPhase: ""
+        lan: null, lanPoll: 0, lanPolling: false, lastLanPhase: "",
+        pendingCorrection: null
       };
+      const hybridPrompts = new Set(["something in a backpack"]);
 
       function rng(seed) {
         let value = seed >>> 0;
@@ -746,8 +754,13 @@
       }
 
       function getDeck(mode) {
-        if (mode === "nba" || mode === "worldcup") return sportsDecks[mode].map(item => ({ ...item, category: mode }));
-        return promptArchive.flat().map(item => ({ ...item, category: "archive" }));
+        const deck = mode === "nba" || mode === "worldcup"
+          ? sportsDecks[mode].map(item => ({ ...item, category: mode }))
+          : promptArchive.flat().map(item => ({ ...item, category: "archive" }));
+        return deck.map(item => ({
+          ...item,
+          scoring_mode: hybridPrompts.has(item.prompt) ? "hybrid" : "frequency"
+        }));
       }
 
       function setDepth(value) {
@@ -816,6 +829,8 @@
         ui.prompt.textContent = `Name ${question.prompt}`;
         ui.input.value = "";
         ui.note.textContent = "";
+        $("#correction-actions").hidden = true;
+        state.pendingCorrection = null;
         ui.card.classList.remove("revealed");
         ui.reveal.hidden = false;
         ui.summary.hidden = true;
@@ -835,18 +850,45 @@
         if (remaining <= 0) submitAnswer(ui.input.value, true);
       }
 
-      function classify(answer, question) {
-        const normalized = normalize(answer);
-        const lists = question.lists || [];
-        const exactTier = lists.findIndex(list => list.some(item => normalize(item) === normalized));
-        if (exactTier >= 0) return exactTier;
-        // Offline mode has no answer pool for assigning an actual rarity.
-        return 2;
+      function editDistanceOne(left, right) {
+        const first = Array.from(normalize(left));
+        const second = Array.from(normalize(right));
+        if (Math.abs(first.length - second.length) > 1 || first.join("") === second.join("")) return false;
+        let row = Array.from({ length: second.length + 1 }, (_, index) => index);
+        for (let i = 1; i <= first.length; i++) {
+          const next = [i];
+          for (let j = 1; j <= second.length; j++) {
+            next[j] = Math.min(
+              row[j] + 1,
+              next[j - 1] + 1,
+              row[j - 1] + (first[i - 1] === second[j - 1] ? 0 : 1)
+            );
+          }
+          row = next;
+        }
+        return row[second.length] === 1;
       }
 
-      function submitAnswer(rawAnswer, timedOut = false) {
+      function correctionFor(answer, question) {
+        if (normalize(answer).length < 4) return null;
+        for (const list of question.lists || []) {
+          for (const candidate of list) {
+            if (editDistanceOne(answer, candidate)) return candidate;
+          }
+        }
+        return null;
+      }
+
+      function offerCorrection(answer, suggestion, timedOut) {
+        state.pendingCorrection = { answer, suggestion, timedOut };
+        ui.note.textContent = `Possible spelling correction: ${suggestion}`;
+        $("#accept-correction").textContent = `USE “${suggestion}”`;
+        $("#correction-actions").hidden = false;
+      }
+
+      async function submitAnswer(rawAnswer, timedOut = false, acceptUncorrected = false) {
         if (state.mode === "lan") {
-          submitLanAnswer(rawAnswer, timedOut);
+          await submitLanAnswer(rawAnswer, timedOut, acceptUncorrected);
           return;
         }
         if (ui.dive.hidden || ui.card.classList.contains("revealed")) return;
@@ -864,17 +906,51 @@
           return;
         }
         clearInterval(state.timer);
-        const tierIndex = answer ? classify(answer, currentQuestion()) : -1;
-        const tier = tiers[tierIndex];
-        const points = tier ? tier.points : 0;
-        const result = { prompt: currentQuestion().prompt, answer, tier: tier ? tier.name : "No answer", points };
+        const question = currentQuestion();
+        const suggestion = !acceptUncorrected && answer ? correctionFor(answer, question) : null;
+        if (suggestion) {
+          offerCorrection(answer, suggestion, timedOut);
+          return;
+        }
+        $("#correction-actions").hidden = true;
+        state.pendingCorrection = null;
+        let scored;
+        try {
+          scored = await apiRequest("/api/score", "POST", {
+            prompt: question.prompt,
+            answer,
+            lists: question.lists,
+            scoring_mode: question.scoring_mode,
+            accept_uncorrected: acceptUncorrected
+          });
+        } catch (error) {
+          ui.note.textContent = error.message || "Could not score this answer.";
+          return;
+        }
+        if (scored.suggestion) {
+          offerCorrection(answer, scored.suggestion, timedOut);
+          return;
+        }
+        const tier = tiers.find(item => item.name === scored.tier);
+        const points = scored.points;
+        const result = {
+          prompt: question.prompt,
+          answer,
+          tier: scored.tier,
+          points,
+          source: scored.source,
+          review_required: scored.review_required
+        };
         state.answers.push(result);
         setDepth(state.depth + points * 10);
-        $("#rarity-name").textContent = tier ? tier.name.toUpperCase() : "NO ANSWER";
+        $("#rarity-name").textContent = result.tier.toUpperCase();
+        const tierIndex = tiers.findIndex(item => item.name === result.tier);
         $("#rarity-marker").style.width = `${Math.max(8, (tierIndex + 1) / tiers.length * 100)}%`;
         ui.answer.textContent = answer ? `“${answer}”` : "No answer submitted";
         ui.points.textContent = points ? `+${points} PTS · SINK ${points * 10}m` : "0 PTS · KEEP DIVING";
-        ui.reaction.textContent = timedOut ? "Time slipped by with the current." : tier ? tier.reaction : "Take another swing at the next one.";
+        ui.reaction.textContent = scored.review_required
+          ? `${timedOut ? "Time slipped by with the current. " : ""}Provisional score; queued for manual review.`
+          : timedOut ? "Time slipped by with the current." : tier ? `${tier.reaction} ${scored.source}.` : scored.source;
         $("#next-button").textContent = state.mode !== "unlimited" && state.questionIndex === state.questions.length - 1 ? "SEE DIVE RESULTS　›" : "NEXT　›";
         ui.entry.hidden = true;
         ui.card.classList.add("revealed");
@@ -921,7 +997,7 @@
         try {
           result = JSON.parse(text);
         } catch {
-          throw new Error("LAN server isn't running. Start the Python LAN preview task on port 8001.");
+          throw new Error("Scoring server isn't running. Start the Krillion Python server task; python3 -m http.server does not provide the scoring API.");
         }
         if (!response.ok) throw new Error(result.error || `LAN request failed (${response.status}).`);
         return result;
@@ -1044,9 +1120,12 @@
           $("#rarity-marker").style.width = `${Math.max(8, (tiers.indexOf(tier) + 1) / tiers.length * 100)}%`;
           ui.answer.textContent = result.answer ? `“${result.answer}”` : "No answer submitted";
           ui.points.textContent = `+${result.points} PTS · SINK ${result.points * 10}m`;
+          const reviewNote = result.review_required
+            ? " · Provisional score; queued for manual review."
+            : "";
           ui.reaction.textContent = room.answers
             .map(answer => `${answer.name}: ${answer.answer || "no answer"} (${answer.points} pts)`)
-            .join(" · ");
+            .join(" · ") + reviewNote;
           ui.next.textContent = room.is_host ? "NEXT ROUND　›" : "WAITING FOR HOST…";
           ui.next.disabled = !room.is_host;
           state.lastLanPhase = `reveal-${room.round}`;
@@ -1081,7 +1160,11 @@
         try {
           ui.lanError.textContent = "";
           const name = $("#player-name").value.trim();
-          const questions = getDeck("unlimited").map(({ prompt, lists }) => ({ prompt, lists }));
+          const questions = getDeck("unlimited").map(({ prompt, lists, scoring_mode }) => ({
+            prompt,
+            lists,
+            scoring_mode
+          }));
           const result = await apiRequest("/api/rooms", "POST", { name, questions });
           state.lan = { code: result.room.code, playerId: result.player_id, room: result.room };
           state.lastLanPhase = "";
@@ -1117,7 +1200,7 @@
         }
       }
 
-      async function submitLanAnswer(rawAnswer, timedOut = false) {
+      async function submitLanAnswer(rawAnswer, timedOut = false, acceptUncorrected = false) {
         if (!state.lan || ui.dive.hidden || ui.card.classList.contains("revealed")) return;
         const submitted = rawAnswer.trim().replace(/\s+/g, " ");
         const valid = /^[\p{L}\p{N}][\p{L}\p{N}\s&'’.-]*$/u.test(submitted);
@@ -1130,12 +1213,24 @@
           ui.note.textContent = "Use words, numbers, spaces, or simple punctuation.";
           return;
         }
+        const suggestion = !acceptUncorrected && answer
+          ? correctionFor(answer, currentQuestion())
+          : null;
+        if (suggestion) {
+          offerCorrection(answer, suggestion, timedOut);
+          return;
+        }
         try {
           ui.note.textContent = "";
           const result = await apiRequest(`/api/rooms/${state.lan.code}/answer`, "POST", {
             ...lanPlayerDetails(),
-            answer
+            answer,
+            accept_uncorrected: acceptUncorrected
           });
+          if (result.suggestion) {
+            offerCorrection(answer, result.suggestion, timedOut);
+            return;
+          }
           renderLanRoom(result.room);
         } catch (error) {
           ui.note.textContent = error.message;
@@ -1209,6 +1304,17 @@
       $("#answer-form").addEventListener("submit", event => {
         event.preventDefault();
         submitAnswer(ui.input.value);
+      });
+      $("#accept-correction").addEventListener("click", () => {
+        if (!state.pendingCorrection) return;
+        const { suggestion } = state.pendingCorrection;
+        ui.input.value = suggestion;
+        submitAnswer(suggestion, false, true);
+      });
+      $("#keep-answer").addEventListener("click", () => {
+        if (!state.pendingCorrection) return;
+        const { answer, timedOut } = state.pendingCorrection;
+        submitAnswer(answer, timedOut, true);
       });
       $("#next-button").addEventListener("click", () => {
         if (state.mode === "lan") advanceLanRound();
