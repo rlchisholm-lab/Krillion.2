@@ -96,11 +96,6 @@ def suggest_answer(
         """,
         (prompt,),
     ).fetchall()
-    candidates = [
-        row["answer"]
-        for row in rows
-        if abs(len(row["normalized_answer"]) - len(normalized)) <= 1
-    ]
     matches = difflib.get_close_matches(
         normalized,
         [
@@ -261,7 +256,13 @@ def import_frequency_file(database: Path, filename: Path) -> int:
                 raise ValueError(
                     f"Invalid occurrence count on line {line_number}."
                 ) from error
-            if not prompt or not answer or not source or occurrences < 1:
+            if (
+                not prompt
+                or not answer
+                or not normalize_answer(answer)
+                or not source
+                or occurrences < 1
+            ):
                 raise ValueError(f"Invalid frequency entry on line {line_number}.")
             entries.append(
                 (prompt, normalize_answer(answer), answer, occurrences, source)
