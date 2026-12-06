@@ -40,15 +40,25 @@ Vercel detects the FastAPI entrypoint in `app.py` and installs the dependencies
 from `requirements.txt`. Add a managed PostgreSQL database to the Vercel
 project (for example, a Neon database from the Vercel Marketplace), set its
 pooled PostgreSQL connection string as the `DATABASE_URL` environment
-variable for the deployment, then redeploy. The app creates its tables on the
-first API request. Keep `DATABASE_URL` secret; do not commit it.
+variable for the deployment, then redeploy. Confirm the Vercel project root
+contains the committed `app.py`, `requirements.txt`, and `backend/python/`
+directory; a deployment that only contains `index.html` serves the page but
+returns 404 for every API route. After deployment, open `/api/health`: it
+returns JSON with `database: "connected"` when the database is reachable, or
+`database: "not_configured"` when solo mode is available but multiplayer is
+disabled. A 404 there means the Python entrypoint was not included in that
+deployment. The app creates its tables on the first database-backed API
+request. Keep `DATABASE_URL` secret; do not commit it.
 
-The database stores answer references, imported frequency counts, review
-entries, and room state, so scores and multiplayer work across serverless
-invocations. Multiplayer on Vercel is online over the internet; the local
-`server.py` mode remains for players sharing a Wi-Fi network. The Vercel
-deployment can serve the page without database setup, but scoring and rooms
-return a clear configuration error until `DATABASE_URL` is set.
+Solo scoring works without database setup, using each prompt's bundled
+reference answers. Unknown answers receive a provisional score but cannot be
+saved for manual review until `DATABASE_URL` is configured. Add a managed
+PostgreSQL database and set its pooled connection string as `DATABASE_URL` to
+enable persistent answer reviews, imported frequency counts, and online
+multiplayer across serverless invocations. Without it, the health endpoint
+reports that multiplayer is disabled, and room creation returns a clear
+configuration error. Multiplayer on Vercel is online over the internet; the
+local `server.py` mode remains for players sharing a Wi-Fi network.
 
 The local server creates `krillion.sqlite3` on the first scored answer. It
 stores curated answer references, imported frequency counts, and answers

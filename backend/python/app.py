@@ -261,6 +261,73 @@ def score_from_postgres(
         "points": points,
         "source": source,
         "review_required": review_required,
+        "review_saved": review_required,
+    }
+
+
+def score_without_database(
+    answer: str,
+    lists: list[list[str]],
+    scoring_mode: str,
+    accept_uncorrected: bool,
+) -> dict:
+    normalized = normalize_answer(answer)
+    if not normalized:
+        return {
+            "tier": "No answer",
+            "points": 0,
+            "source": "No answer",
+            "review_required": False,
+            "review_saved": False,
+        }
+
+    references = [
+        (entry, tier_index)
+        for tier_index, entries in enumerate(lists)
+        for entry in entries
+    ]
+    if not accept_uncorrected and len(normalized) >= 4:
+        candidates = [
+            (entry, normalize_answer(entry))
+            for entry, _tier_index in references
+            if abs(len(normalize_answer(entry)) - len(normalized)) <= 1
+        ]
+        matches = difflib.get_close_matches(
+            normalized,
+            [candidate for _entry, candidate in candidates],
+            n=1,
+            cutoff=0.82,
+        )
+        if matches and matches[0] != normalized:
+            suggestion = next(
+                entry for entry, candidate in candidates if candidate == matches[0]
+            )
+            return {"suggestion": suggestion}
+
+    match = next(
+        (
+            tier_index
+            for entry, tier_index in references
+            if normalize_answer(entry) == normalized
+        ),
+        None,
+    )
+    if match is None:
+        tier_index = 2
+        source = "Provisional Schooler score (review not saved; database not configured)"
+        review_required = True
+    else:
+        tier_index = match
+        source = "Curated reference (database not configured)"
+        review_required = scoring_mode == "hybrid"
+
+    tier, points = TIERS[tier_index]
+    return {
+        "tier": tier,
+        "points": points,
+        "source": source,
+        "review_required": review_required,
+        "review_saved": False,
     }
 
 
@@ -271,9 +338,15 @@ def validate_room_code(code: str) -> None:
 
 @app.get("/api/health")
 def health() -> dict:
+    if not os.environ.get("DATABASE_URL"):
+        return {
+            "ok": True,
+            "database": "not_configured",
+            "multiplayer": "disabled",
+        }
     with database() as connection:
         connection.execute("SELECT 1")
-    return {"ok": True, "multiplayer": "online"}
+    return {"ok": True, "database": "connected", "multiplayer": "online"}
 
 
 @app.post("/api/score")
@@ -293,6 +366,13 @@ def score_solo(payload: dict) -> dict:
         or not re.fullmatch(r"[\w\s&'’.-]+", answer, re.UNICODE)
     ):
         raise ApiError(400, "Use words, numbers, spaces, or simple punctuation.")
+    if not os.environ.get("DATABASE_URL"):
+        return score_without_database(
+            " ".join(answer.split()),
+            questions[0]["lists"],
+            scoring_mode,
+            payload.get("accept_uncorrected") is True,
+        )
     with database() as connection:
         return score_from_postgres(
             connection,

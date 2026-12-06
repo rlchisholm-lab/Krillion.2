@@ -949,7 +949,11 @@
         ui.answer.textContent = answer ? `“${answer}”` : "No answer submitted";
         ui.points.textContent = points ? `+${points} PTS · SINK ${points * 10}m` : "0 PTS · KEEP DIVING";
         ui.reaction.textContent = scored.review_required
-          ? `${timedOut ? "Time slipped by with the current. " : ""}Provisional score; queued for manual review.`
+          ? `${timedOut ? "Time slipped by with the current. " : ""}Provisional score; ${
+            scored.review_saved === false
+              ? "review not saved (configure DATABASE_URL)."
+              : "queued for manual review."
+          }`
           : timedOut ? "Time slipped by with the current." : tier ? `${tier.reaction} ${scored.source}.` : scored.source;
         $("#next-button").textContent = state.mode !== "unlimited" && state.questionIndex === state.questions.length - 1 ? "SEE DIVE RESULTS　›" : "NEXT　›";
         ui.entry.hidden = true;

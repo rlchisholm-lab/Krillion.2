@@ -15,18 +15,72 @@ class VercelEntrypointTests(unittest.TestCase):
         page = home()
         self.assertEqual(page.path.name, "index.html")
 
-    def test_api_explains_missing_database_configuration(self):
-        from fastapi import HTTPException
+    def test_health_reports_database_free_solo_mode(self):
         from backend.python.app import health
 
         with patch.dict(os.environ, {"DATABASE_URL": ""}):
+            self.assertEqual(
+                health(),
+                {
+                    "ok": True,
+                    "database": "not_configured",
+                    "multiplayer": "disabled",
+                },
+            )
+
+    def test_solo_scoring_works_without_database(self):
+        from backend.python.app import score_solo
+
+        payload = {
+            "prompt": "a pasta dish",
+            "answer": "spaghetti",
+            "lists": [["spaghetti"], [], [], [], [], []],
+        }
+        with patch.dict(os.environ, {"DATABASE_URL": ""}):
+            result = score_solo(payload)
+        self.assertEqual(result["tier"], "Plankton")
+        self.assertEqual(result["points"], 10)
+        self.assertFalse(result["review_saved"])
+
+    def test_typo_suggestion_works_without_database(self):
+        from backend.python.app import score_solo
+
+        payload = {
+            "prompt": "a pasta dish",
+            "answer": "spagheti",
+            "lists": [["spaghetti"], [], [], [], [], []],
+        }
+        with patch.dict(os.environ, {"DATABASE_URL": ""}):
+            result = score_solo(payload)
+        self.assertEqual(result, {"suggestion": "spaghetti"})
+
+    def test_unknown_answer_is_not_claimed_as_saved_for_review(self):
+        from backend.python.app import score_solo
+
+        payload = {
+            "prompt": "a pasta dish",
+            "answer": "gnocchi",
+            "lists": [["spaghetti"], [], [], [], [], []],
+        }
+        with patch.dict(os.environ, {"DATABASE_URL": ""}):
+            result = score_solo(payload)
+        self.assertEqual(result["tier"], "Schooler")
+        self.assertTrue(result["review_required"])
+        self.assertFalse(result["review_saved"])
+
+    def test_online_rooms_still_require_database(self):
+        from fastapi import HTTPException
+        from backend.python.app import create_room
+
+        payload = {
+            "name": "Diver",
+            "questions": [{"prompt": "a pasta dish", "lists": [[], [], [], [], [], []]}],
+        }
+        with patch.dict(os.environ, {"DATABASE_URL": ""}):
             with self.assertRaises(HTTPException) as error:
-                health()
+                create_room(payload)
         self.assertEqual(error.exception.status_code, 503)
-        self.assertEqual(
-            error.exception.detail,
-            "Set DATABASE_URL to a managed PostgreSQL database for Vercel.",
-        )
+        self.assertIn("DATABASE_URL", error.exception.detail)
 
 
 if __name__ == "__main__":
