@@ -1303,18 +1303,18 @@
       ui.modal.addEventListener("click", event => { if (event.target === ui.modal) ui.modal.hidden = true; });
       $("#answer-form").addEventListener("submit", event => {
         event.preventDefault();
-        submitAnswer(ui.input.value);
+        return submitAnswer(ui.input.value);
       });
       $("#accept-correction").addEventListener("click", () => {
         if (!state.pendingCorrection) return;
         const { suggestion } = state.pendingCorrection;
         ui.input.value = suggestion;
-        submitAnswer(suggestion, false, true);
+        return submitAnswer(suggestion, false, true);
       });
       $("#keep-answer").addEventListener("click", () => {
         if (!state.pendingCorrection) return;
         const { answer, timedOut } = state.pendingCorrection;
-        submitAnswer(answer, timedOut, true);
+        return submitAnswer(answer, timedOut, true);
       });
       $("#next-button").addEventListener("click", () => {
         if (state.mode === "lan") advanceLanRound();
