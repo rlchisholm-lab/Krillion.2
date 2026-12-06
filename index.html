@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11120f">
+  <meta name="description" content="A tiny endless descent. Find your line and keep going.">
+  <title>Krillion — descending…</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #11120f;
+      --panel: #191a16;
+      --line: #393a32;
+      --muted: #8c8d80;
+      --paper: #f0efdf;
+      --acid: #d7ff42;
+      --orange: #ff7654;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 50% 46%, #25271c 0, transparent 48%),
+        var(--ink);
+      color: var(--paper);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    button { font: inherit; }
+
+    .page {
+      width: min(1120px, 100%);
+      min-height: 100vh;
+      margin: auto;
+      padding: 28px clamp(18px, 5vw, 64px) 24px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header, footer, .game-meta, .toolbar, .brand, .metric, .mode-control {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 18px;
+      gap: 16px;
+    }
+
+    .brand { justify-content: flex-start; gap: 12px; }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--acid);
+      color: var(--acid);
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      transform: rotate(45deg);
+    }
+    .brand-mark span { transform: rotate(-45deg); }
+    .brand-name { font-size: 13px; font-weight: 700; letter-spacing: .16em; }
+    .status {
+      color: var(--acid);
+      font-size: 10px;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .status::before {
+      content: "";
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 9px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 12px currentColor;
+      vertical-align: 1px;
+    }
+
+    main { flex: 1; padding: 38px 0 24px; }
+    .intro { text-align: center; margin: 0 auto 26px; }
+    .eyebrow {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 13px 0 8px;
+      font-size: clamp(32px, 7vw, 66px);
+      letter-spacing: -.08em;
+      font-weight: 500;
+    }
+    h1 em { color: var(--acid); font-style: normal; }
+    .intro p { color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+    .game-shell {
+      width: min(720px, 100%);
+      margin: 0 auto;
+      padding: 10px;
+      background: #1b1c17;
+      border: 1px solid #44453a;
+      box-shadow: 0 28px 90px #0008;
+    }
+    .game-meta {
+      min-height: 45px;
+      padding: 0 12px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    .metric { justify-content: flex-start; gap: 9px; }
+    .metric strong { color: var(--paper); font-size: 13px; font-weight: 500; }
+    .metric strong span { color: var(--acid); }
+    .playfield {
+      position: relative;
+      overflow: hidden;
+      height: clamp(300px, 58vh, 470px);
+      min-height: 300px;
+      background:
+        linear-gradient(90deg, transparent 49.8%, #d7ff4210 50%, transparent 50.2%),
+        repeating-linear-gradient(0deg, #ffffff08 0 1px, transparent 1px 52px),
+        #10110e;
+      border: 1px solid #32342a;
+      touch-action: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      padding: 20px;
+      text-align: center;
+      background: #10110ec9;
+      backdrop-filter: blur(3px);
+    }
+    .overlay[hidden] { display: none; }
+    .overlay h2 { margin: 0 0 8px; font-size: 21px; font-weight: 500; }
+    .overlay p { max-width: 320px; margin: 0 0 19px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+    .primary, .small-button, .touch-button {
+      border: 1px solid var(--acid);
+      color: var(--acid);
+      background: transparent;
+      cursor: pointer;
+      transition: background .15s, color .15s, transform .15s;
+    }
+    .primary { padding: 12px 20px; font-size: 11px; letter-spacing: .08em; }
+    .primary:hover, .small-button:hover, .touch-button:hover {
+      background: var(--acid);
+      color: var(--ink);
+    }
+    button:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
+    .toolbar { min-height: 54px; padding: 8px 11px 0; gap: 10px; }
+    .mode-control { justify-content: flex-start; gap: 10px; color: var(--muted); font-size: 10px; }
+    .mode-control strong { color: var(--acid); font-size: 10px; font-weight: 500; }
+    .small-button { padding: 8px 10px; border-color: var(--line); color: var(--paper); font-size: 10px; }
+    .toolbar-actions { display: flex; gap: 7px; }
+    .touch-controls { display: none; justify-content: center; gap: 18px; margin: 14px auto 0; }
+    .touch-button { width: 68px; height: 48px; font-size: 18px; }
+    .hint { margin: 17px 0 0; color: var(--muted); text-align: center; font-size: 10px; line-height: 1.6; }
+    footer {
+      border-top: 1px solid var(--line);
+      padding-top: 17px;
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: .06em;
+    }
+    footer a { color: var(--paper); text-decoration-color: #ffffff55; text-underline-offset: 3px; }
+
+    @media (pointer: coarse) {
+      .touch-controls { display: flex; }
+      .hint { margin-top: 12px; }
+    }
+    @media (max-width: 480px) {
+      .page { padding-top: 18px; }
+      main { padding-top: 28px; }
+      .game-shell { padding: 6px; }
+      .game-meta { padding: 0 8px; font-size: 9px; }
+      .toolbar { padding-inline: 5px; }
+      .small-button { padding-inline: 7px; }
+      footer { gap: 12px; flex-wrap: wrap; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="brand" aria-label="Krillion">
+        <div class="brand-mark" aria-hidden="true"><span>k</span></div>
+        <span class="brand-name">KRILLION</span>
+      </div>
+      <span class="status" id="status">Ready to descend</span>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="title">
+        <div class="eyebrow">A small experiment in going down</div>
+        <h1 id="title">Keep <em>descending.</em></h1>
+        <p>Find a line. Hold it. See where the tunnel takes you.</p>
+      </section>
+
+      <section class="game-shell" aria-label="Endless descent game">
+        <div class="game-meta">
+          <div class="metric">DISTANCE <strong><span id="distance">000000</span> m</strong></div>
+          <div class="metric">PACE <strong id="pace">1.0x</strong></div>
+        </div>
+        <div class="playfield" id="playfield">
+          <canvas id="game" aria-label="Game field. Use the left and right arrow keys to steer." role="img"></canvas>
+          <div class="overlay" id="overlay">
+            <h2 id="overlay-title">The way is down.</h2>
+            <p id="overlay-copy">Steer between the gates. Forever mode is on, so there is no finish and no collision to stop you.</p>
+            <button class="primary" id="start" type="button">BEGIN DESCENT&nbsp; →</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="mode-control">
+            <span>MODE</span>
+            <strong id="mode-label">FOREVER ON</strong>
+          </div>
+          <div class="toolbar-actions">
+            <button class="small-button" id="mode" type="button" aria-pressed="true">Toggle mode</button>
+            <button class="small-button" id="restart" type="button">Restart ↻</button>
+          </div>
+        </div>
+      </section>
+      <div class="touch-controls" aria-label="Touch controls">
+        <button class="touch-button" type="button" data-steer="-1" aria-label="Steer left">←</button>
+        <button class="touch-button" type="button" data-steer="1" aria-label="Steer right">→</button>
+      </div>
+      <p class="hint">← → / A D to steer&nbsp;&nbsp; · &nbsp;&nbsp;SPACE to pause&nbsp;&nbsp; · &nbsp;&nbsp;R to restart</p>
+    </main>
+
+    <footer>
+      <span>AN INDEPENDENT LITTLE DESCENT</span>
+      <span><a href="TERMS.md">Terms</a> &nbsp;·&nbsp; <a href="CODE_OF_CONDUCT.md">Code of conduct</a></span>
+    </footer>
+  </div>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const field = document.querySelector("#playfield");
+      const overlay = document.querySelector("#overlay");
+      const overlayTitle = document.querySelector("#overlay-title");
+      const overlayCopy = document.querySelector("#overlay-copy");
+      const startButton = document.querySelector("#start");
+      const status = document.querySelector("#status");
+      const distanceNode = document.querySelector("#distance");
+      const paceNode = document.querySelector("#pace");
+      const modeButton = document.querySelector("#mode");
+      const modeLabel = document.querySelector("#mode-label");
+      const player = { x: 0.5, y: 0.75, radius: 8, steer: 0 };
+      let gates = [];
+      let distance = 0;
+      let speed = 105;
+      let lastTime = 0;
+      let spawnClock = 0;
+      let running = false;
+      let paused = false;
+      let forever = true;
+      let animationFrame = 0;
+      let width = 0;
+      let height = 0;
+
+      function resize() {
+        const bounds = field.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        width = bounds.width;
+        height = bounds.height;
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
+      }
+
+      function makeGate(y = -18) {
+        const gap = Math.max(72, Math.min(115, width * 0.2));
+        const margin = 30 + gap / 2;
+        gates.push({ y, center: margin + Math.random() * Math.max(0, width - margin * 2), gap, hue: Math.random() < 0.5 ? "acid" : "orange" });
+      }
+
+      function draw() {
+        if (!width || !height) return;
+        ctx.clearRect(0, 0, width, height);
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        ctx.strokeStyle = "#d7ff42";
+        ctx.setLineDash([2, 8]);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(width / 2, 0);
+        ctx.lineTo(width / 2, height);
+        ctx.stroke();
+        ctx.restore();
+
+        for (const gate of gates) {
+          const color = gate.hue === "acid" ? "#d7ff42" : "#ff7654";
+          const gapLeft = gate.center - gate.gap / 2;
+          const gapRight = gate.center + gate.gap / 2;
+          ctx.fillStyle = "#f0efdf";
+          ctx.globalAlpha = 0.82;
+          ctx.fillRect(0, gate.y, Math.max(0, gapLeft), 7);
+          ctx.fillRect(gapRight, gate.y, Math.max(0, width - gapRight), 7);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = color;
+          ctx.fillRect(Math.max(0, gapLeft - 2), gate.y - 2, 4, 11);
+          ctx.fillRect(Math.min(width - 4, gapRight - 2), gate.y - 2, 4, 11);
+        }
+
+        const x = player.x * width;
+        const y = player.y * height;
+        ctx.save();
+        ctx.shadowColor = "#d7ff42";
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = "#d7ff42";
+        ctx.beginPath();
+        ctx.arc(x, y, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "#11120f";
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function showOverlay(title, copy, buttonText) {
+        overlayTitle.textContent = title;
+        overlayCopy.textContent = copy;
+        startButton.textContent = buttonText;
+        overlay.hidden = false;
+      }
+
+      function begin() {
+        if (running && paused) {
+          paused = false;
+          status.textContent = "Descending";
+          overlay.hidden = true;
+          lastTime = performance.now();
+          animationFrame = requestAnimationFrame(tick);
+          return;
+        }
+        reset();
+        running = true;
+        status.textContent = "Descending";
+        overlay.hidden = true;
+        lastTime = performance.now();
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function reset() {
+        cancelAnimationFrame(animationFrame);
+        gates = [];
+        distance = 0;
+        speed = 105;
+        spawnClock = 0;
+        player.x = 0.5;
+        player.steer = 0;
+        running = false;
+        paused = false;
+        makeGate(-30);
+        makeGate(-170);
+        distanceNode.textContent = "000000";
+        paceNode.textContent = "1.0x";
+        draw();
+      }
+
+      function finish() {
+        running = false;
+        status.textContent = "Run ended";
+        showOverlay("A good run.", `You made it ${Math.floor(distance)} metres. There is always another way down.`, "DESCEND AGAIN  →");
+      }
+
+      function tick(now) {
+        if (!running || paused) return;
+        const dt = Math.min((now - lastTime) / 1000, 0.04);
+        lastTime = now;
+        speed = Math.min(105 + distance * 0.055, 285);
+        distance += speed * dt * 0.08;
+        player.x = Math.max(0.06, Math.min(0.94, player.x + player.steer * dt * 0.78));
+        spawnClock += dt;
+        if (spawnClock > Math.max(0.62, 1.18 - distance / 1400)) {
+          spawnClock = 0;
+          makeGate();
+        }
+        for (const gate of gates) {
+          gate.y += speed * dt;
+          const playerX = player.x * width;
+          const closeToGate = Math.abs(gate.y + 3.5 - player.y * height) < player.radius + 5;
+          const outsideGap = Math.abs(playerX - gate.center) > gate.gap / 2 - player.radius;
+          if (!forever && closeToGate && outsideGap) {
+            finish();
+            return;
+          }
+        }
+        gates = gates.filter(gate => gate.y < height + 20);
+        distanceNode.textContent = String(Math.floor(distance)).padStart(6, "0");
+        paceNode.textContent = `${(speed / 105).toFixed(1)}x`;
+        draw();
+        animationFrame = requestAnimationFrame(tick);
+      }
+
+      function togglePause() {
+        if (!running) return;
+        paused = !paused;
+        if (paused) {
+          cancelAnimationFrame(animationFrame);
+          status.textContent = "Paused";
+          showOverlay("Take a breath.", "The descent is waiting right here.", "KEEP GOING  →");
+        } else {
+          begin();
+        }
+      }
+
+      function setSteer(value) { player.steer = value; }
+      function updateMode() {
+        forever = !forever;
+        modeButton.setAttribute("aria-pressed", String(forever));
+        modeLabel.textContent = forever ? "FOREVER ON" : "COLLISIONS ON";
+        overlayCopy.textContent = forever
+          ? "Steer between the gates. Forever mode is on, so there is no finish and no collision to stop you."
+          : "Steer between the gates. In collision mode, hitting a gate ends your run.";
+      }
+
+      startButton.addEventListener("click", begin);
+      document.querySelector("#restart").addEventListener("click", begin);
+      modeButton.addEventListener("click", updateMode);
+      window.addEventListener("resize", resize);
+      window.addEventListener("keydown", event => {
+        if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+        if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") setSteer(-1);
+        if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") setSteer(1);
+        if (event.key === " " && !event.repeat) togglePause();
+        if (event.key.toLowerCase() === "r") begin();
+      });
+      window.addEventListener("keyup", event => {
+        if (["ArrowLeft", "a", "A"].includes(event.key) && player.steer < 0) setSteer(0);
+        if (["ArrowRight", "d", "D"].includes(event.key) && player.steer > 0) setSteer(0);
+      });
+      window.addEventListener("blur", () => { if (running && !paused) togglePause(); });
+      document.querySelectorAll("[data-steer]").forEach(button => {
+        const value = Number(button.dataset.steer);
+        button.addEventListener("pointerdown", event => { event.preventDefault(); setSteer(value); });
+        for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+          button.addEventListener(type, () => { if (player.steer === value) setSteer(0); });
+        }
+      });
+      resize();
+      reset();
+    })();
+  </script>
+</body>
+</html>
