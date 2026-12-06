@@ -445,7 +445,7 @@
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="lan-title">
       <button class="dialog-close" id="close-lan" type="button">CLOSE ✕</button>
       <h2 id="lan-title">LOCAL NETWORK DIVE</h2>
-      <p>Host this game on your computer, then have friends on the same Wi-Fi open your host address and enter the room code. At least two divers are needed to start.</p>
+      <p>On a local server, share its address with players on the same Wi-Fi. On a Vercel deployment, players can join online with the deployment URL and room code. At least two divers are needed to start.</p>
       <div id="lan-setup">
         <label class="lan-label" for="player-name">Diver name</label>
         <input class="lan-input" id="player-name" maxlength="20" value="Diver" autocomplete="nickname">
@@ -997,7 +997,7 @@
         try {
           result = JSON.parse(text);
         } catch {
-          throw new Error("Scoring server isn't running. Start the Krillion Python server task; python3 -m http.server does not provide the scoring API.");
+          throw new Error("Scoring API not found. Locally, run server.py; on Vercel, deploy app.py and configure DATABASE_URL.");
         }
         if (!response.ok) throw new Error(result.error || `LAN request failed (${response.status}).`);
         return result;
@@ -1035,7 +1035,7 @@
         ui.lanLobby.hidden = false;
         $("#lan-setup").hidden = true;
         $("#room-code-display").textContent = room.code;
-        $("#lan-share-note").textContent = `Open ${window.location.origin} on the same Wi-Fi (use the host's LAN IP instead of localhost), then enter code ${room.code}.`;
+        $("#lan-share-note").textContent = `Open ${window.location.origin} and enter room code ${room.code}.`;
         renderRoster(ui.lanRoster, room.players);
         $("#start-room").hidden = !room.is_host;
         $("#start-room").disabled = room.players.length < 2;

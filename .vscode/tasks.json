@@ -94,7 +94,24 @@
 			"command": "python3",
 			"args": [
 				"-c",
-				"from scoring import connect, DATABASE; connection = connect(); connection.close(); print(\"SQLite scoring database ready:\", DATABASE)"
+				"from backend.python.scoring import connect, DATABASE; connection = connect(); connection.close(); print(\"SQLite scoring database ready:\", DATABASE)"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Vercel Python entrypoint",
+			"type": "shell",
+			"command": "${workspaceFolder}/.venv/bin/python",
+			"args": [
+				"-m",
+				"unittest",
+				"discover",
+				"-s",
+				"tests",
+				"-p",
+				"test_vercel_api.py",
+				"-v"
 			],
 			"isBackground": false,
 			"problemMatcher": []

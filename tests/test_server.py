@@ -7,8 +7,8 @@ import urllib.request
 from functools import partial
 from pathlib import Path
 
-import server
-from server import GameHandler, GameServer
+import backend.python.server as server
+from backend.python.server import GameHandler, GameServer
 
 
 class LanRoomTests(unittest.TestCase):

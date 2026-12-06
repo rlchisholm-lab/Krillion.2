@@ -1,3 +1,5 @@
 /krillion.sqlite3
 /krillion.sqlite3-shm
 /krillion.sqlite3-wal
+/.venv/
+__pycache__/

@@ -10,8 +10,9 @@ source code, artwork, or legal policies.
 Run the **Krillion LAN preview (port 8001)** or **Krillion scoring server
 (port 8000)** task in VS Code, then open or forward that port. Use `server.py`,
 not `python3 -m http.server`: the static Python server does not provide the
-answer-scoring API. The application uses Python's standard library; no
-packages need installing. Python 3.9 or newer is required.
+answer-scoring API. The local server uses only Python's standard library;
+Python 3.9 or newer is required. Vercel installs its FastAPI/PostgreSQL
+dependencies from `requirements.txt`.
 
 To run it manually:
 
@@ -19,10 +20,40 @@ To run it manually:
 python3 server.py --host 0.0.0.0 --port 8001
 ```
 
-The server creates `krillion.sqlite3` on the first scored answer. It stores
-curated answer references, imported frequency counts, and answers awaiting
-manual review. Keep this database private to the host machine; it is not
-committed to the repository.
+The Python backend is grouped in `backend/python/`: `game.py` holds shared
+validation and room-state helpers, while `server.py`, `app.py`, and `scoring.py`
+provide local HTTP, Vercel HTTP, and scoring/database concerns. Root launchers
+preserve the existing commands and Vercel entrypoint.
+
+To run the Vercel entrypoint checks locally:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Then run the **Test Vercel Python entrypoint** task.
+
+## Deploy on Vercel
+
+Vercel detects the FastAPI entrypoint in `app.py` and installs the dependencies
+from `requirements.txt`. Add a managed PostgreSQL database to the Vercel
+project (for example, a Neon database from the Vercel Marketplace), set its
+pooled PostgreSQL connection string as the `DATABASE_URL` environment
+variable for the deployment, then redeploy. The app creates its tables on the
+first API request. Keep `DATABASE_URL` secret; do not commit it.
+
+The database stores answer references, imported frequency counts, review
+entries, and room state, so scores and multiplayer work across serverless
+invocations. Multiplayer on Vercel is online over the internet; the local
+`server.py` mode remains for players sharing a Wi-Fi network. The Vercel
+deployment can serve the page without database setup, but scoring and rooms
+return a clear configuration error until `DATABASE_URL` is set.
+
+The local server creates `krillion.sqlite3` on the first scored answer. It
+stores curated answer references, imported frequency counts, and answers
+awaiting manual review. Keep this database private to the host machine; it is
+not committed to the repository.
 
 For LAN multiplayer, keep the host computer and players on the same local
 network. The host opens the game, chooses **LAN Multiplayer → Host a Dive**,
@@ -54,10 +85,10 @@ licensed, measured language corpus, so until counts are imported the game uses
 its small curated tier reference instead. It does not claim that those fallback
 tiers are real-world word frequencies.
 
-Import counts with:
+For the local SQLite server, import counts with:
 
 ```sh
-python3 scoring.py import-frequency frequency.tsv
+python3 -m backend.python.scoring import-frequency frequency.tsv
 ```
 
 Spelling suggestions are drawn from that prompt's known answers and must be
@@ -67,23 +98,33 @@ queue. Prompts marked for hybrid review also enter that queue. Review and
 resolve entries on the host machine:
 
 ```sh
-python3 scoring.py review
-python3 scoring.py resolve REVIEW_ID "Abyssal"
+python3 -m backend.python.scoring review
+python3 -m backend.python.scoring resolve REVIEW_ID "Abyssal"
+```
+
+For Vercel's PostgreSQL database, set `DATABASE_URL` in your local shell and
+use the cloud review/import utility instead:
+
+```sh
+python3 cloud_admin.py import-frequency frequency.tsv
+python3 cloud_admin.py review
+python3 cloud_admin.py resolve REVIEW_ID "Abyssal"
 ```
 
 No LLM provider is configured, and no player answers are sent to an AI service.
-LLM assistance needs an explicitly selected provider and data-sharing policy;
-until configured, uncertain answers use the manual queue. This demo has no
-global answer database or live crowd rankings and is not the original game's
-scoring system. LAN rooms and scores exist only in the running host process and
-are cleared when the server stops; the local SQLite review database remains on
-the host machine.
+Uncertain answers use the manual queue. This demo has no global answer
+database or live crowd rankings and is not the original game's scoring system.
+Local LAN rooms and scores exist only in the running host process and are
+cleared when the server stops; its SQLite review database remains on the host
+machine.
 
 ## Project files
 
 - `index.html` — pixel-art interface and browser game
-- `server.py` — standard-library web and LAN room server
-- `scoring.py` — SQLite answer/frequency database and manual-review commands
+- `backend/python/` — domain helpers, APIs, SQLite scoring, and cloud admin
+- `app.py` — Vercel entrypoint
+- `server.py` — local-server compatibility launcher
+- `cloud_admin.py` — PostgreSQL review/import compatibility launcher
 - `tests/test_server.py` — multiplayer room and scoring tests
 - `tests/test_scoring.py` — database scoring, import, and review tests
 - `TERMS.md` — original terms draft

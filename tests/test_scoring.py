@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scoring import (
+from backend.python.scoring import (
     import_frequency_file,
     list_reviews,
     resolve_review,
