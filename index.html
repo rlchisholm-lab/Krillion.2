@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#061b36">
-  <meta name="description" content="A daily dive into rare answers. Seven prompts, one ocean, and an unlimited mode.">
-  <title>KRILLION — Daily Dive</title>
+  <meta name="description" content="Rare-answer trivia, an endless ocean dive, and local-network multiplayer.">
+  <title>KRILLION — Endless Dive</title>
   <style>
     :root {
       color-scheme: dark;
@@ -216,7 +216,7 @@
       box-shadow: 2px 2px 0 #05152a;
     }
     .sports-button small { float: right; color: var(--cyan); }
-    .mode-panel, .toast {
+    .mode-panel {
       position: fixed;
       z-index: 10;
       left: 50%;
@@ -323,7 +323,8 @@
     .summary-actions { display: flex; gap: 8px; margin-top: 18px; }
     .summary-button { flex: 1; }
     .summary-button.secondary { border-color: #53738d; background: #102745; color: white; }
-    .daily-disclaimer { position: fixed; z-index: 2; bottom: 10px; left: 12px; padding: 6px 8px; border: 1px solid #071c38; background: #061a32cf; color: #b7cfdd; font-size: 7px; }
+    .next-button:disabled { cursor: wait; opacity: .58; }
+    .demo-disclaimer { position: fixed; z-index: 2; bottom: 10px; left: 12px; padding: 6px 8px; border: 1px solid #071c38; background: #061a32cf; color: #b7cfdd; font-size: 7px; }
 
     .dialog-backdrop { position: fixed; z-index: 12; inset: 0; display: grid; place-items: center; padding: 15px; background: #020b1dc9; }
     .dialog { position: relative; width: min(460px, 100%); padding: 23px; border: 3px solid #5de5ee; background: #071a35; box-shadow: 5px 5px 0 #020b1d; }
@@ -352,7 +353,6 @@
     .tier-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #ffffff20; font-size: 9px; }
     .tier-row strong { color: var(--yellow); font-weight: 500; }
     .dialog-close { float: right; border: 1px solid #496883; background: #102745; padding: 6px 9px; cursor: pointer; font-size: 9px; }
-    .toast { position: fixed; z-index: 20; bottom: 16px; left: 50%; transform: translateX(-50%); padding: 10px 14px; border: 2px solid var(--cyan); background: #07172e; color: white; font-size: 9px; text-align: center; }
     .legal { position: fixed; z-index: 2; right: 14px; bottom: 10px; color: #d2e2e8; font-size: 8px; }
     .legal a { color: inherit; }
 
@@ -376,7 +376,7 @@
       .dive-card { min-height: 300px; padding: 21px 16px; }
       .answer-form { flex-direction: column; }
       .answer-input, .submit-answer { width: 100%; flex: initial; }
-      .daily-disclaimer { right: 7px; bottom: 7px; left: 7px; text-align: center; }
+      .demo-disclaimer { right: 7px; bottom: 7px; left: 7px; text-align: center; }
       .lan-scoreboard { bottom: 30px; left: 7px; width: 125px; padding: 5px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -444,13 +444,15 @@
       <button class="dialog-close" id="close-lan" type="button">CLOSE ✕</button>
       <h2 id="lan-title">LOCAL NETWORK DIVE</h2>
       <p>Host this game on your computer, then have friends on the same Wi-Fi open your host address and enter the room code. At least two divers are needed to start.</p>
-      <label class="lan-label" for="player-name">Diver name</label>
-      <input class="lan-input" id="player-name" maxlength="20" value="Diver" autocomplete="nickname">
-      <label class="lan-label" for="room-code">Room code to join</label>
-      <input class="lan-input" id="room-code" maxlength="6" placeholder="ABC234" autocapitalize="characters">
-      <div class="lan-actions">
-        <button class="summary-button" id="host-room" type="button">HOST A DIVE</button>
-        <button class="summary-button secondary" id="join-room" type="button">JOIN ROOM</button>
+      <div id="lan-setup">
+        <label class="lan-label" for="player-name">Diver name</label>
+        <input class="lan-input" id="player-name" maxlength="20" value="Diver" autocomplete="nickname">
+        <label class="lan-label" for="room-code">Room code to join</label>
+        <input class="lan-input" id="room-code" maxlength="6" placeholder="ABC234" autocapitalize="characters">
+        <div class="lan-actions">
+          <button class="summary-button" id="host-room" type="button">HOST A DIVE</button>
+          <button class="summary-button secondary" id="join-room" type="button">JOIN ROOM</button>
+        </div>
       </div>
       <p class="lan-error" id="lan-error" role="alert"></p>
       <div class="lan-lobby" id="lan-lobby" hidden>
@@ -476,8 +478,6 @@
         <small id="progress-label">PROMPT 1 OF 7</small>
       </div>
       <div class="hud-tools">
-        <button class="hud-button" id="sound-button" type="button" aria-label="Toggle sound">◖</button>
-        <button class="hud-button" id="music-button" type="button" aria-label="Toggle music">♫</button>
         <button class="hud-button" id="quit-button" type="button">QUIT</button>
       </div>
     </div>
@@ -532,7 +532,7 @@
         </div>
       </article>
     </div>
-    <p class="daily-disclaimer">LOCAL DEMO · RARITY IS ESTIMATED · LAN ROOM SCORES ARE SERVER-CHECKED</p>
+    <p class="demo-disclaimer">LOCAL DEMO · RARITY IS ESTIMATED · LAN ROOM SCORES ARE SERVER-CHECKED</p>
   </section>
 
   <div class="dialog-backdrop" id="reference-dialog" hidden>
@@ -544,8 +544,6 @@
       <p>One point equals 10 metres. The local demo estimate is illustrative; it does not use a live community answer pool.</p>
     </section>
   </div>
-  <div class="toast" id="toast" role="status" hidden></div>
-
   <script>
     (() => {
       const duration = 25;
@@ -557,7 +555,7 @@
         { name: "Abyssal", points: 70, reaction: "Deep cut. You found a rare current." },
         { name: "One in a Krillion", points: 100, reaction: "Ridiculously rare. Straight to the ocean floor." }
       ];
-      const dailyDecks = [
+      const promptArchive = [
         [
           { prompt: "a pasta dish", lists: [["spaghetti", "lasagna", "mac and cheese"], ["carbonara", "ravioli"], ["cacio e pepe", "baked ziti"], ["pizzoccheri", "trofie al pesto"], ["pasta alla norcina"], ["su filindeu"]] },
           { prompt: "a shoe brand", lists: [["nike", "adidas", "converse"], ["vans", "puma"], ["new balance", "asics"], ["karhu", "onitsuka tiger"], ["gola"], ["kronan"]] },
@@ -607,7 +605,11 @@
         ]
       };
 
-      const $ = selector => document.querySelector(selector);
+      const $ = selector => {
+        const element = document.querySelector(selector);
+        if (!element) throw new Error(`Missing required interface element: ${selector}`);
+        return element;
+      };
       const ui = {
         home: $("#home-screen"), dive: $("#dive-screen"), card: $("#dive-card"),
         entry: $(".question-entry"), reveal: $("#reveal"), summary: $("#summary"),
@@ -616,17 +618,17 @@
         prompt: $("#question-prompt"), input: $("#answer-input"), timer: $("#timer-fill"),
         note: $("#form-note"), rarity: $("#rarity-name"), marker: $("#rarity-marker"),
         answer: $("#revealed-answer"), points: $("#answer-points"), reaction: $("#answer-reaction"),
-        next: $("#next-button"), modal: $("#reference-dialog"), toast: $("#toast"),
-        panel: $("#mode-panel"), panelTitle: $("#mode-panel-title")
+        next: $("#next-button"), modal: $("#reference-dialog"),
+        panel: $("#mode-panel"), panelTitle: $("#mode-panel-title"),
+        lanDialog: $("#lan-dialog"), lanLobby: $("#lan-lobby"),
+        lanError: $("#lan-error"), lanRoster: $("#lan-roster"),
+        lanWaiting: $("#lan-waiting"), lanScoreboard: $("#lan-scoreboard")
       };
       const state = {
-        mode: "daily", questions: [], questionIndex: 0, answers: [],
-        deadline: 0, timer: 0, toastTimer: 0, depth: 0, muted: false
+        mode: "unlimited", questions: [], questionIndex: 0, answers: [],
+        deadline: 0, timer: 0, depth: 0,
+        lan: null, lanPoll: 0, lanPolling: false, lastLanPhase: ""
       };
-      const date = new Date();
-      const dateKey = date.toISOString().slice(0, 10);
-      const utcDay = Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86400000);
-      const savedKey = `krillion-daily-v2-${dateKey}`;
 
       function rng(seed) {
         let value = seed >>> 0;
@@ -745,14 +747,7 @@
 
       function getDeck(mode) {
         if (mode === "nba" || mode === "worldcup") return sportsDecks[mode].map(item => ({ ...item, category: mode }));
-        const deck = dailyDecks.flat().map(item => ({ ...item, category: "daily" }));
-        if (mode === "unlimited") return deck;
-        const random = rng(utcDay + 20260601);
-        for (let index = deck.length - 1; index > 0; index--) {
-          const target = Math.floor(random() * (index + 1));
-          [deck[index], deck[target]] = [deck[target], deck[index]];
-        }
-        return deck.slice(0, 7);
+        return promptArchive.flat().map(item => ({ ...item, category: "archive" }));
       }
 
       function setDepth(value) {
@@ -766,14 +761,13 @@
         ui.zoneCopy.textContent = zone[1];
       }
 
-      function showToast(message) {
-        ui.toast.textContent = message;
-        ui.toast.hidden = false;
-        clearTimeout(state.toastTimer);
-        state.toastTimer = window.setTimeout(() => { ui.toast.hidden = true; }, 2500);
-      }
-
       function updateProgress() {
+        if (state.mode === "lan" && state.lan?.room) {
+          const round = state.lan.room.round + 1;
+          ui.progress.textContent = Array.from({ length: 7 }, (_, index) => index === state.lan.room.round % 7 ? "■" : "□").join(" ");
+          ui.progressLabel.textContent = `LAN ROUND ${round}`;
+          return;
+        }
         const total = state.questions.length;
         const current = state.questionIndex + 1;
         const squares = Array.from({ length: 7 }, (_, index) => {
@@ -788,12 +782,18 @@
       }
 
       function startDive(mode) {
+        clearInterval(state.lanPoll);
+        state.lan = null;
+        state.lastLanPhase = "";
+        ui.lanScoreboard.hidden = true;
+        ui.lanWaiting.hidden = true;
         state.mode = mode;
         state.questions = getDeck(mode);
         state.questionIndex = 0;
         state.answers = [];
         state.depth = 0;
         setDepth(0);
+        ui.next.disabled = false;
         ui.home.hidden = true;
         ui.dive.hidden = false;
         ui.panel.hidden = true;
@@ -802,35 +802,7 @@
         ui.entry.hidden = false;
         ui.summary.hidden = true;
         drawUnderwater();
-        if (mode === "daily") {
-          const saved = readSavedDaily();
-          if (saved) {
-            state.answers = saved;
-            state.questionIndex = state.questions.length;
-            state.depth = saved.reduce((sum, answer) => sum + answer.points * 10, 0);
-            setDepth(state.depth);
-            updateProgress();
-            finishDive(true);
-            return;
-          }
-        }
         startQuestion();
-      }
-
-      function readSavedDaily() {
-        try {
-          const saved = localStorage.getItem(savedKey);
-          if (!saved) return null;
-          const answers = JSON.parse(saved);
-          return Array.isArray(answers) && answers.length === 7 &&
-            answers.every(answer => typeof answer.answer === "string" && Number.isFinite(answer.points))
-            ? answers
-            : null;
-        } catch (error) {
-          console.warn("Could not read the saved daily result.", error);
-          showToast("Saved daily results are unavailable in this browser.");
-          return null;
-        }
       }
 
       function currentQuestion() {
@@ -840,7 +812,7 @@
       function startQuestion() {
         const question = currentQuestion();
         updateProgress();
-        $("#card-step").textContent = state.mode === "unlimited" ? "UNLIMITED DIVE · 25 SECONDS" : "OPEN-ENDED · 25 SECONDS";
+        $("#card-step").textContent = state.mode === "unlimited" ? "UNLIMITED DIVE · 25 SECONDS" : `${state.mode.toUpperCase()} DIVE · 25 SECONDS`;
         ui.prompt.textContent = `Name ${question.prompt}`;
         ui.input.value = "";
         ui.note.textContent = "";
@@ -873,6 +845,10 @@
       }
 
       function submitAnswer(rawAnswer, timedOut = false) {
+        if (state.mode === "lan") {
+          submitLanAnswer(rawAnswer, timedOut);
+          return;
+        }
         if (ui.dive.hidden || ui.card.classList.contains("revealed")) return;
         const submitted = rawAnswer.trim().replace(/\s+/g, " ");
         const valid = /^[\p{L}\p{N}][\p{L}\p{N}\s&'’.-]*$/u.test(submitted);
@@ -905,31 +881,20 @@
         ui.input.blur();
       }
 
-      function finishDive(saved = false) {
+      function finishDive() {
         clearInterval(state.timer);
         const total = state.answers.reduce((sum, item) => sum + item.points, 0);
-        $("#summary-title").textContent = state.mode === "daily" ? "TODAY'S DIVE" : `${state.mode.toUpperCase()} DIVE`;
+        $("#summary-title").textContent = `${state.mode.toUpperCase()} DIVE`;
         $("#summary-score").textContent = total;
-        $("#summary-detail").textContent = saved
-          ? `Today's dive is already complete · ${total * 10} metres. Come back after the next UTC reset.`
-          : `${state.answers.length} prompts · ${total * 10} metres descended. ${
-            state.mode === "daily" ? "Your local daily result is saved on this device." : "No finish line in an unlimited dive."
-          }`;
+        $("#summary-detail").textContent = `${state.answers.length} prompts · ${total * 10} metres descended. ${
+          state.mode === "unlimited" ? "No finish line in an unlimited dive." : "Dive complete."
+        }`;
         ui.entry.hidden = true;
         ui.reveal.hidden = true;
         ui.summary.hidden = false;
         ui.card.classList.add("summary");
         ui.card.classList.add("revealed");
-        if (state.mode === "daily" && !saved) {
-          try {
-            localStorage.setItem(savedKey, JSON.stringify(state.answers));
-          } catch (error) {
-            console.warn("Could not save this daily result.", error);
-            $("#summary-detail").textContent = `${state.answers.length} prompts · ${total * 10} metres descended. Your browser could not save this local result.`;
-          }
-        }
       }
-
       function advance() {
         state.questionIndex += 1;
         if (state.mode !== "unlimited" && state.questionIndex >= state.questions.length) {
@@ -944,23 +909,264 @@
         ui.panel.hidden = !ui.panel.hidden;
       }
 
-      function dailyStreak() {
-        let streak = 0;
-        let day = utcDay;
-        try {
-          const todayKey = `krillion-daily-v2-${new Date(day * 86400000).toISOString().slice(0, 10)}`;
-          if (!localStorage.getItem(todayKey)) day -= 1;
-          while (streak < 365) {
-            const key = `krillion-daily-v2-${new Date(day * 86400000).toISOString().slice(0, 10)}`;
-            if (!localStorage.getItem(key)) break;
-            streak += 1;
-            day -= 1;
-          }
-          return streak;
-        } catch (error) {
-          console.warn("Could not read the local streak.", error);
-          return null;
+      async function apiRequest(path, method = "GET", body) {
+        const options = { method, headers: {} };
+        if (body !== undefined) {
+          options.headers["Content-Type"] = "application/json";
+          options.body = JSON.stringify(body);
         }
+        const response = await fetch(path, options);
+        const text = await response.text();
+        let result;
+        try {
+          result = JSON.parse(text);
+        } catch {
+          throw new Error("LAN server isn't running. Start the Python LAN preview task on port 8001.");
+        }
+        if (!response.ok) throw new Error(result.error || `LAN request failed (${response.status}).`);
+        return result;
+      }
+
+      function showLanError(error) {
+        ui.lanError.textContent = error.message || "Could not connect to the LAN server.";
+      }
+
+      function openLanDialog() {
+        ui.lanError.textContent = "";
+        $("#lan-setup").hidden = false;
+        ui.lanLobby.hidden = true;
+        ui.lanDialog.hidden = false;
+        $("#player-name").focus();
+      }
+
+      function renderRoster(target, players, showProgress = false) {
+        target.replaceChildren();
+        players.forEach(player => {
+          const row = document.createElement("div");
+          row.className = "lan-player-row";
+          const name = document.createElement("span");
+          name.textContent = `${player.name}${player.is_host ? " · host" : ""}`;
+          const score = document.createElement("strong");
+          score.textContent = showProgress
+            ? `${player.score} pts${player.answered ? " · ready" : " · thinking"}`
+            : `${player.score} pts`;
+          row.append(name, score);
+          target.append(row);
+        });
+      }
+
+      function showLanLobby(room) {
+        ui.lanLobby.hidden = false;
+        $("#lan-setup").hidden = true;
+        $("#room-code-display").textContent = room.code;
+        $("#lan-share-note").textContent = `Open ${window.location.origin} on the same Wi-Fi (use the host's LAN IP instead of localhost), then enter code ${room.code}.`;
+        renderRoster(ui.lanRoster, room.players);
+        $("#start-room").hidden = !room.is_host;
+        $("#start-room").disabled = room.players.length < 2;
+        $("#lan-message").textContent = room.is_host
+          ? room.players.length < 2 ? "Waiting for another diver to join…" : "Crew assembled. Start when ready."
+          : "Waiting for the host to start the dive…";
+      }
+
+      function lanPlayerDetails() {
+        if (!state.lan) throw new Error("You are not in a LAN room.");
+        return { player_id: state.lan.playerId };
+      }
+
+      function beginLanScreen(room) {
+        if (ui.dive.hidden) {
+          state.mode = "lan";
+          state.questions = getDeck("unlimited");
+          state.answers = [];
+          ui.home.hidden = true;
+          ui.dive.hidden = false;
+          ui.lanDialog.hidden = true;
+          ui.panel.hidden = true;
+          ui.lanScoreboard.hidden = false;
+          drawUnderwater();
+        }
+        state.lan.room = room;
+      }
+
+      function renderLanRoom(room) {
+        state.lan.room = room;
+        showLanLobby(room);
+        if (room.phase === "lobby") return;
+        ui.lanDialog.hidden = true;
+        beginLanScreen(room);
+        renderRoster($("#active-roster"), room.players, room.phase === "question");
+        $("#active-room-code").textContent = room.code;
+        $("#active-room-status").textContent = room.phase === "reveal"
+          ? "Round ready · host advances"
+          : `${Math.max(0, Math.ceil(room.time_remaining))} seconds left`;
+        state.questionIndex = room.round;
+        state.answers = room.players;
+        setDepth(room.players.find(player => player.is_you)?.score * 10 || 0);
+        ui.progress.textContent = Array.from({ length: 7 }, (_, index) => index === room.round % 7 ? "■" : "□").join(" ");
+        ui.progressLabel.textContent = `LAN ROUND ${room.round + 1}`;
+
+        if (room.phase === "question") {
+          if (state.lastLanPhase !== `question-${room.round}`) {
+            ui.card.classList.remove("revealed", "summary");
+            ui.entry.hidden = false;
+            ui.reveal.hidden = true;
+            ui.summary.hidden = true;
+            ui.lanWaiting.hidden = true;
+            ui.prompt.textContent = `Name ${room.question}`;
+            ui.input.value = "";
+            ui.note.textContent = "";
+            ui.next.disabled = false;
+            state.lastLanPhase = `question-${room.round}`;
+            ui.input.focus({ preventScroll: true });
+          }
+          ui.timer.style.width = `${Math.max(0, room.time_remaining / duration * 100)}%`;
+          ui.timer.classList.toggle("low", room.time_remaining <= 6);
+          if (room.you_answered) {
+            ui.entry.hidden = true;
+            ui.lanWaiting.hidden = false;
+            $("#lan-waiting-copy").textContent = "Your answer is locked. Waiting for the other divers…";
+            renderRoster($("#lan-round-answers"), room.players, true);
+          } else {
+            ui.entry.hidden = false;
+            ui.lanWaiting.hidden = true;
+          }
+          return;
+        }
+
+        if (state.lastLanPhase !== `reveal-${room.round}`) {
+          const result = room.your_result || { answer: "", tier: "No answer", points: 0 };
+          const tier = tiers.find(item => item.name === result.tier);
+          ui.entry.hidden = true;
+          ui.lanWaiting.hidden = true;
+          ui.reveal.hidden = false;
+          ui.card.classList.add("revealed");
+          $("#rarity-name").textContent = result.tier.toUpperCase();
+          $("#rarity-marker").style.width = `${Math.max(8, (tiers.indexOf(tier) + 1) / tiers.length * 100)}%`;
+          ui.answer.textContent = result.answer ? `“${result.answer}”` : "No answer submitted";
+          ui.points.textContent = `+${result.points} PTS · SINK ${result.points * 10}m`;
+          ui.reaction.textContent = room.answers
+            .map(answer => `${answer.name}: ${answer.answer || "no answer"} (${answer.points} pts)`)
+            .join(" · ");
+          ui.next.textContent = room.is_host ? "NEXT ROUND　›" : "WAITING FOR HOST…";
+          ui.next.disabled = !room.is_host;
+          state.lastLanPhase = `reveal-${room.round}`;
+        }
+        const mine = room.players.find(player => player.is_you);
+        setDepth(mine ? mine.score * 10 : 0);
+      }
+
+      async function pollLanRoom() {
+        if (!state.lan || state.lanPolling) return;
+        state.lanPolling = true;
+        try {
+          const { code, playerId } = state.lan;
+          const result = await apiRequest(`/api/rooms/${code}?player_id=${encodeURIComponent(playerId)}`);
+          renderLanRoom(result);
+        } catch (error) {
+          showLanError(error);
+          $("#active-room-status").textContent = error.message;
+          clearInterval(state.lanPoll);
+        } finally {
+          state.lanPolling = false;
+        }
+      }
+
+      function startLanPolling() {
+        clearInterval(state.lanPoll);
+        state.lanPoll = window.setInterval(pollLanRoom, 700);
+        pollLanRoom();
+      }
+
+      async function createLanRoom() {
+        try {
+          ui.lanError.textContent = "";
+          const name = $("#player-name").value.trim();
+          const questions = getDeck("unlimited").map(({ prompt, lists }) => ({ prompt, lists }));
+          const result = await apiRequest("/api/rooms", "POST", { name, questions });
+          state.lan = { code: result.room.code, playerId: result.player_id, room: result.room };
+          state.lastLanPhase = "";
+          showLanLobby(result.room);
+          startLanPolling();
+        } catch (error) {
+          showLanError(error);
+        }
+      }
+
+      async function joinLanRoom() {
+        try {
+          ui.lanError.textContent = "";
+          const code = $("#room-code").value.trim().toUpperCase();
+          const result = await apiRequest(`/api/rooms/${encodeURIComponent(code)}/join`, "POST", {
+            name: $("#player-name").value.trim()
+          });
+          state.lan = { code: result.room.code, playerId: result.player_id, room: result.room };
+          state.lastLanPhase = "";
+          showLanLobby(result.room);
+          startLanPolling();
+        } catch (error) {
+          showLanError(error);
+        }
+      }
+
+      async function startLanRoom() {
+        try {
+          const result = await apiRequest(`/api/rooms/${state.lan.code}/start`, "POST", lanPlayerDetails());
+          renderLanRoom(result.room);
+        } catch (error) {
+          showLanError(error);
+        }
+      }
+
+      async function submitLanAnswer(rawAnswer, timedOut = false) {
+        if (!state.lan || ui.dive.hidden || ui.card.classList.contains("revealed")) return;
+        const submitted = rawAnswer.trim().replace(/\s+/g, " ");
+        const valid = /^[\p{L}\p{N}][\p{L}\p{N}\s&'’.-]*$/u.test(submitted);
+        const answer = timedOut && !valid ? "" : submitted;
+        if (!timedOut && answer.length < 2) {
+          ui.note.textContent = "Type an answer with at least two characters.";
+          return;
+        }
+        if (answer && !valid) {
+          ui.note.textContent = "Use words, numbers, spaces, or simple punctuation.";
+          return;
+        }
+        try {
+          ui.note.textContent = "";
+          const result = await apiRequest(`/api/rooms/${state.lan.code}/answer`, "POST", {
+            ...lanPlayerDetails(),
+            answer
+          });
+          renderLanRoom(result.room);
+        } catch (error) {
+          ui.note.textContent = error.message;
+          if (error.message.includes("Time is up")) pollLanRoom();
+        }
+      }
+
+      async function advanceLanRound() {
+        if (!state.lan?.room?.is_host) return;
+        try {
+          const result = await apiRequest(`/api/rooms/${state.lan.code}/next`, "POST", lanPlayerDetails());
+          state.lastLanPhase = "";
+          renderLanRoom(result.room);
+        } catch (error) {
+          showLanError(error);
+        }
+      }
+
+      async function leaveLanRoom() {
+        clearInterval(state.lanPoll);
+        if (state.lan) {
+          try {
+            await apiRequest(`/api/rooms/${state.lan.code}/leave`, "POST", lanPlayerDetails());
+          } catch (error) {
+            console.warn("Could not leave the LAN room cleanly.", error);
+          }
+        }
+        state.lan = null;
+        state.lastLanPhase = "";
+        ui.lanScoreboard.hidden = true;
+        ui.lanWaiting.hidden = true;
       }
 
       function populateReference() {
@@ -978,19 +1184,22 @@
         });
       }
 
-      $("#begin-button").addEventListener("click", () => startDive("daily"));
+      $("#begin-button").addEventListener("click", () => startDive("unlimited"));
       $("#unlimited-button").addEventListener("click", () => startDive("unlimited"));
       $("#all-modes-button").addEventListener("click", () => openModePanel());
-      $("#sports-button").addEventListener("click", () => openModePanel("CHOOSE A SPORTS DIVE"));
-      $("#other-games-button").addEventListener("click", () => openModePanel("OTHER DIVE MODES"));
-      $("#adfree-button").addEventListener("click", () => showToast("This independent demo is free and has no ads or subscriptions."));
-      $("#language-button").addEventListener("click", () => showToast("English is the only language in this demo."));
-      $("#community-button").addEventListener("click", () => showToast("Community links are not configured for this independent demo."));
-      $("#streak-button").addEventListener("click", () => {
-        const streak = dailyStreak();
-        showToast(streak === null ? "Local streak data is unavailable in this browser." : `Your local daily streak: ${streak} day${streak === 1 ? "" : "s"}.`);
-      });
       document.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => startDive(button.dataset.mode)));
+      $("#lan-button").addEventListener("click", openLanDialog);
+      $("#lan-mode").addEventListener("click", () => { ui.panel.hidden = true; openLanDialog(); });
+      $("#close-lan").addEventListener("click", async () => {
+        ui.lanDialog.hidden = true;
+        await leaveLanRoom();
+      });
+      $("#host-room").addEventListener("click", createLanRoom);
+      $("#join-room").addEventListener("click", joinLanRoom);
+      $("#start-room").addEventListener("click", startLanRoom);
+      $("#room-code").addEventListener("input", event => {
+        event.currentTarget.value = event.currentTarget.value.toUpperCase().replace(/[^A-Z2-9]/g, "").slice(0, 6);
+      });
       $("#browse-button").addEventListener("click", () => {
         populateReference();
         ui.modal.hidden = false;
@@ -1002,11 +1211,13 @@
         submitAnswer(ui.input.value);
       });
       $("#next-button").addEventListener("click", () => {
-        if (state.mode !== "unlimited" && state.questionIndex === state.questions.length - 1) finishDive();
+        if (state.mode === "lan") advanceLanRound();
+        else if (state.mode !== "unlimited" && state.questionIndex === state.questions.length - 1) finishDive();
         else advance();
       });
-      $("#quit-button").addEventListener("click", () => {
+      $("#quit-button").addEventListener("click", async () => {
         clearInterval(state.timer);
+        await leaveLanRoom();
         ui.dive.hidden = true;
         ui.home.hidden = false;
         ui.panel.hidden = true;
@@ -1016,16 +1227,14 @@
         ui.home.hidden = false;
       });
       $("#endless-button").addEventListener("click", () => startDive("unlimited"));
-      $("#sound-button").addEventListener("click", event => {
-        state.muted = !state.muted;
-        event.currentTarget.textContent = state.muted ? "×" : "◖";
-        showToast(state.muted ? "Sound effects muted." : "Sound effects enabled.");
-      });
-      $("#music-button").addEventListener("click", () => showToast("No music track is included in this demo."));
       document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
           ui.modal.hidden = true;
           ui.panel.hidden = true;
+          if (!ui.lanDialog.hidden) {
+            ui.lanDialog.hidden = true;
+            leaveLanRoom();
+          }
         }
       });
 

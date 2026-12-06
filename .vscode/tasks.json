@@ -2,13 +2,15 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"label": "Krillion preview (port 8000)",
+			"label": "Krillion LAN preview (port 8001)",
 			"type": "shell",
 			"command": "python3",
 			"args": [
-				"-m",
-				"http.server",
-				"8000"
+				"server.py",
+				"--host",
+				"0.0.0.0",
+				"--port",
+				"8001"
 			],
 			"isBackground": true,
 			"problemMatcher": [],
@@ -21,6 +23,42 @@
 			"args": [
 				"-e",
 				"const fs = require(\"fs\"); const html = fs.readFileSync(\"index.html\", \"utf8\"); const script = html.match(/<script>([\\s\\S]*?)<\\/script>/); if (!script) throw new Error(\"Inline script not found\"); new Function(script[1]); console.log(\"Inline JavaScript syntax OK\");"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Krillion LAN server",
+			"type": "shell",
+			"command": "python3",
+			"args": [
+				"-m",
+				"unittest",
+				"discover",
+				"-s",
+				"tests",
+				"-v"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check running LAN server",
+			"type": "shell",
+			"command": "python3",
+			"args": [
+				"-c",
+				"import json, urllib.request; response = urllib.request.urlopen(\"http://127.0.0.1:8001/api/health\", timeout=3); data = json.load(response); assert data.get(\"ok\") and data.get(\"multiplayer\") == \"lan\", data; print(\"LAN API responds:\", data)"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Krillion UI buttons",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"tests/test_ui.cjs"
 			],
 			"isBackground": false,
 			"problemMatcher": []

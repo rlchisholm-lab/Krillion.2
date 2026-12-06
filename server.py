@@ -136,6 +136,7 @@ def room_snapshot(room: dict, player_id: str) -> dict:
                 "score": participant["score"],
                 "answered": participant_id in answers,
                 "is_host": participant_id == room["host_id"],
+                "is_you": participant_id == player_id,
             }
             for participant_id, participant in room["players"].items()
         ],
@@ -150,6 +151,14 @@ def room_snapshot(room: dict, player_id: str) -> dict:
 class GameHandler(SimpleHTTPRequestHandler):
     server_version = "KrillionLAN/1.0"
     max_body_size = 128_000
+
+    def translate_path(self, path: str) -> str:
+        requested = urlparse(path).path.lstrip("/")
+        if requested in ("", "index.html"):
+            return str(ROOT / "index.html")
+        if requested in ("TERMS.md", "CODE_OF_CONDUCT.md"):
+            return str(ROOT / requested)
+        return str(ROOT / "__krillion_not_found__")
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -234,11 +243,20 @@ class GameHandler(SimpleHTTPRequestHandler):
         name = clean_name(payload.get("name"))
         questions = clean_questions(payload.get("questions"))
         with ROOM_LOCK:
+            now = time.time()
+            expired_rooms = [
+                code
+                for code, room in ROOMS.items()
+                if now - room["created"] > 7200
+            ]
+            for expired_code in expired_rooms:
+                del ROOMS[expired_code]
+            if len(ROOMS) >= 128:
+                raise ApiError(503, "The host already has the maximum number of rooms.")
             code = "".join(secrets.choice(ROOM_CODE_ALPHABET) for _ in range(6))
             while code in ROOMS:
                 code = "".join(secrets.choice(ROOM_CODE_ALPHABET) for _ in range(6))
             player_id = secrets.token_urlsafe(24)
-            now = time.time()
             room = {
                 "code": code,
                 "host_id": player_id,

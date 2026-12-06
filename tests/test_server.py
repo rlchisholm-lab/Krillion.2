@@ -1,0 +1,123 @@
+import json
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from functools import partial
+
+from server import GameHandler, GameServer
+
+
+class LanRoomTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        handler = partial(GameHandler, directory=".")
+        cls.server = GameServer(("127.0.0.1", 0), handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def request(self, path, payload=None):
+        data = None if payload is None else json.dumps(payload).encode("utf-8")
+        request = urllib.request.Request(
+            self.base_url + path,
+            data=data,
+            headers={"Content-Type": "application/json"} if data else {},
+        )
+        try:
+            response = urllib.request.urlopen(request, timeout=2)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            return response.status, json.loads(response.read())
+
+    def test_room_lobby_scoring_and_round_advance(self):
+        question = {
+            "prompt": "a pasta dish",
+            "lists": [
+                ["spaghetti"],
+                ["carbonara"],
+                ["cacio e pepe"],
+                ["pizzoccheri"],
+                ["pasta alla norcina"],
+                ["su filindeu"],
+            ],
+        }
+        status, created = self.request(
+            "/api/rooms",
+            {"name": "Host", "questions": [question]},
+        )
+        self.assertEqual(status, 201)
+        code = created["room"]["code"]
+        host_id = created["player_id"]
+
+        status, error = self.request(
+            f"/api/rooms/{code}/start",
+            {"player_id": host_id},
+        )
+        self.assertEqual(status, 409)
+        self.assertIn("second player", error["error"])
+
+        status, joined = self.request(
+            f"/api/rooms/{code}/join",
+            {"name": "Guest"},
+        )
+        self.assertEqual(status, 201)
+        guest_id = joined["player_id"]
+        status, started = self.request(
+            f"/api/rooms/{code}/start",
+            {"player_id": host_id},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(started["room"]["phase"], "question")
+
+        _, waiting = self.request(
+            f"/api/rooms/{code}/answer",
+            {"player_id": host_id, "answer": "spaghetti"},
+        )
+        self.assertEqual(waiting["room"]["phase"], "question")
+        _, revealed = self.request(
+            f"/api/rooms/{code}/answer",
+            {"player_id": guest_id, "answer": "su filindeu"},
+        )
+        room = revealed["room"]
+        self.assertEqual(room["phase"], "reveal")
+        self.assertEqual(
+            {answer["name"]: answer["points"] for answer in room["answers"]},
+            {"Host": 10, "Guest": 100},
+        )
+
+        status, next_round = self.request(
+            f"/api/rooms/{code}/next",
+            {"player_id": host_id},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(next_round["room"]["round"], 1)
+        self.assertEqual(next_round["room"]["phase"], "question")
+
+    def test_answer_rejected_before_start(self):
+        question = {
+            "prompt": "a fish",
+            "lists": [[], [], [], [], [], []],
+        }
+        _, created = self.request(
+            "/api/rooms",
+            {"name": "Host", "questions": [question]},
+        )
+        code = created["room"]["code"]
+        status, error = self.request(
+            f"/api/rooms/{code}/answer",
+            {"player_id": created["player_id"], "answer": "salmon"},
+        )
+        self.assertEqual(status, 409)
+        self.assertIn("not accepting", error["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,43 +1,54 @@
 # Krillion.2
 
-An independent browser trivia-game demo shaped by the ocean-dive description
-and reference screenshots provided for [krillion.io](https://krillion.io).
-It is not affiliated with or endorsed by Krillion, and does not reproduce the
-site's source code, artwork, or legal policies.
+An independent browser trivia-game demo inspired by the ocean-dive description
+and reference screenshots for [krillion.io](https://krillion.io). It is not
+affiliated with or endorsed by Krillion, and does not reproduce the site's
+source code, artwork, or legal policies.
 
-## Play
+## Run it
 
-Open `index.html` in a modern browser, or start a local static server:
+Run the **Krillion LAN preview (port 8001)** task in VS Code, then open or
+forward port **8001**. The server uses Python's standard library; no packages
+need installing. Python 3.9 or newer is required.
+
+To run it manually:
 
 ```sh
-python3 -m http.server 8000
+python3 server.py --host 0.0.0.0 --port 8001
 ```
 
-Then open `http://localhost:8000`. The VS Code task **Krillion preview (port
-8000)** also starts the server; use the Ports panel to forward port 8000.
+For LAN multiplayer, keep the host computer and players on the same local
+network. The host opens the game, chooses **LAN Multiplayer → Host a Dive**,
+and shares the host computer's LAN address and the displayed room code. Other
+players open that address and choose **Join Room**. The host can start after a
+second player joins. Up to eight players can join a room.
 
-## How it works
+The Codespaces port is for previewing. For true same-Wi-Fi play, run the server
+command on a computer connected to that Wi-Fi and share that computer's LAN IP.
 
-- The same seven prompts are selected for everyone by the current UTC date.
-- Each prompt has a 25-second timer and takes one open-ended answer.
-- Six rarity tiers score 10, 20, 30, 50, 70, or 100 points. A perfect 700-point
-  daily dive reaches 7,000 metres.
-- The Schooler tier awards 30 points, matching the in-game reference example.
-- Unlimited Dive cycles through the prompt archive without a finish line.
-- NBA and World Cup modes have their own seven-question prompt sets.
-- A completed daily result is saved in this browser for the current UTC day.
+## Modes and scoring
 
-This standalone demo has no shared answer database or server. Its small local
-reference estimates answer rarity; unknown answers receive the Schooler tier.
-It cannot fact-check answers or reproduce live community rankings, so scores
-are illustrative rather than crowd-ranked.
+- **Unlimited Dive** keeps cycling through the archive.
+- **NBA** and **World Cup** are seven-prompt solo challenges.
+- **LAN Multiplayer** synchronizes prompts, answers, and scores through the
+  Python server. The server checks answer format and calculates points; clients
+  cannot submit their own point totals.
+- The six local rarity tiers score 10, 20, 30, 50, 70, or 100 points. Each point
+  adds 10 metres to the diver's depth.
+
+This demo has no global answer database or live crowd rankings. It estimates
+rarity from a small local answer reference; unknown answers receive Schooler.
+That estimate cannot fact-check answers and is not the original game's scoring
+system. LAN rooms and scores exist only in the running host process and are
+cleared when the server stops.
 
 ## Project files
 
-- `index.html` — responsive game, styles, prompt sets, and local scoring
-- `TERMS.md` — original terms draft for this project
-- `CODE_OF_CONDUCT.md` — community participation guidelines
+- `index.html` — pixel-art interface and browser game
+- `server.py` — standard-library web and LAN room server
+- `tests/test_server.py` — multiplayer room and scoring tests
+- `TERMS.md` — original terms draft
+- `CODE_OF_CONDUCT.md` — community guidelines
 - `LICENSE` — MIT License
 
-The terms and conduct documents are original project drafts, not copies or
-summaries of Krillion policies, and are not legal advice.
+Project: [rlchisholm-lab/Krillion.2](https://github.com/rlchisholm-lab/Krillion.2)

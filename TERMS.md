@@ -17,17 +17,17 @@ official service or imply endorsement by another person or organization.
 
 The Project is provided as-is. It may change, be unavailable, or be removed
 without notice. It does not provide accounts, shared leaderboards, or live
-community answer rankings. The daily result is stored in your browser's local
-storage for that UTC day; it is not synced across devices and may be cleared by
-your browser. The Project currently runs locally and does not need an account.
+community answer rankings. LAN rooms and scores are held in memory by the
+person hosting the Python server and are lost when that server stops. The
+Project does not need an account.
 
 The independent demo uses a small local answer reference to estimate rarity.
 Answers are not fact-checked, and scores are not based on other players'
 submissions. Unlimited Dive and the optional NBA and World Cup modes are
-available without accounts; scores for those modes are not stored as a daily
-result. The daily challenge is available once per UTC day in each browser.
-Unknown answers receive the Schooler tier in this local demo; the result is
-not a live rarity calculation.
+available without accounts. In LAN rooms, the host's server checks answer
+format and calculates scores, but participants should only join rooms hosted
+by someone they trust on their local network. Unknown answers receive the
+Schooler tier in this local demo; this is not a live rarity calculation.
 
 ## Disclaimers and liability
 
