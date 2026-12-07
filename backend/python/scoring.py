@@ -32,6 +32,51 @@ def normalize_answer(value: str) -> str:
     return "".join(character for character in value.casefold() if character.isalnum())
 
 
+def invalid_answer_result() -> dict:
+    return {
+        "invalid_answer": True,
+        "message": "That is not a known answer for this prompt. Try a valid answer.",
+        "tier": "No answer",
+        "points": 0,
+        "source": "Answer not in prompt database",
+        "review_required": False,
+    }
+
+
+def find_spelling_suggestion(
+    answer: str, candidates: list[tuple[str, str]]
+) -> Optional[str]:
+    normalized = normalize_answer(answer)
+    if len(normalized) < 4:
+        return None
+
+    max_length_difference = 2 if len(normalized) >= 8 else 1
+    threshold = 0.72 if len(normalized) >= 8 else 0.80
+    unique_candidates = {
+        candidate_normalized: candidate
+        for candidate, candidate_normalized in candidates
+        if candidate_normalized != normalized
+        and abs(len(candidate_normalized) - len(normalized)) <= max_length_difference
+    }
+    matches = sorted(
+        [
+            (
+                difflib.SequenceMatcher(
+                    None, normalized, candidate_normalized
+                ).ratio(),
+                candidate,
+            )
+            for candidate_normalized, candidate in unique_candidates.items()
+        ],
+        reverse=True,
+    )
+    if not matches or matches[0][0] < threshold:
+        return None
+    if len(matches) > 1 and matches[0][0] - matches[1][0] < 0.04:
+        return None
+    return matches[0][1]
+
+
 def connect(database: Path = DATABASE) -> sqlite3.Connection:
     connection = sqlite3.connect(database)
     connection.row_factory = sqlite3.Row
@@ -88,30 +133,17 @@ def register_question(
 def suggest_answer(
     connection: sqlite3.Connection, prompt: str, answer: str
 ) -> Optional[str]:
-    normalized = normalize_answer(answer)
-    if len(normalized) < 4:
-        return None
     rows = connection.execute(
         """
-        SELECT answer, normalized_answer FROM answer_reference
-        WHERE prompt = ?
+        SELECT answer, normalized_answer FROM answer_reference WHERE prompt = ?
+        UNION
+        SELECT answer, normalized_answer FROM answer_frequency WHERE prompt = ?
         """,
-        (prompt,),
+        (prompt, prompt),
     ).fetchall()
-    matches = difflib.get_close_matches(
-        normalized,
-        [
-            row["normalized_answer"]
-            for row in rows
-            if abs(len(row["normalized_answer"]) - len(normalized)) <= 1
-        ],
-        n=1,
-        cutoff=0.82,
-    )
-    if not matches or matches[0] == normalized:
-        return None
-    return next(
-        row["answer"] for row in rows if row["normalized_answer"] == matches[0]
+    return find_spelling_suggestion(
+        answer,
+        [(row["answer"], row["normalized_answer"]) for row in rows],
     )
 
 
@@ -220,9 +252,8 @@ def score_answer(
                 source = "Curated reference (no corpus frequency imported)"
                 needs_review = scoring_mode == "hybrid"
             else:
-                tier_index = 2
-                source = "Provisional Schooler score"
-                needs_review = True
+                connection.commit()
+                return invalid_answer_result()
 
         if needs_review:
             _queue_review(connection, prompt, normalized, answer)
