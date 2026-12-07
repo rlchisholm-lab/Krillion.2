@@ -95,6 +95,26 @@ licensed, measured language corpus, so until counts are imported the game uses
 its small curated tier reference instead. It does not claim that those fallback
 tiers are real-world word frequencies.
 
+Wikipedia article titles can also be ranked by their English Wikipedia page
+views over the previous 30 complete days. This is a popularity proxy, not a
+count of mentions in conversation. Import a category for a matching game prompt:
+
+```sh
+python3 -m backend.python.scoring import-wikipedia "a pasta dish" "Pasta dishes"
+```
+
+The importer saves only article titles and pageview counts, not article text.
+It updates the local SQLite database; the matching cloud command writes to the
+PostgreSQL database used by Vercel:
+
+```sh
+python3 cloud_admin.py import-wikipedia "a pasta dish" "Pasta dishes"
+```
+
+Use `--limit 100` to restrict the category to 100 articles. Importing refreshes
+the current counts; it requires internet access and a `DATABASE_URL` for the
+cloud command. Wikipedia data is not bundled or fetched during gameplay.
+
 For the local SQLite server, import counts with:
 
 ```sh
@@ -131,8 +151,9 @@ machine.
 ## Project files
 
 - `index.html` — pixel-art interface and browser game
-- `backend/python/` — domain helpers, APIs, SQLite scoring, and cloud admin
+- `backend/python/` — domain helpers, APIs, SQLite scoring, Wikipedia importer, and cloud admin
 - `app.py` — Vercel entrypoint
+- `vercel.json` — includes the HTML page in the Vercel Python function bundle
 - `server.py` — local-server compatibility launcher
 - `cloud_admin.py` — PostgreSQL review/import compatibility launcher
 - `tests/test_server.py` — multiplayer room and scoring tests

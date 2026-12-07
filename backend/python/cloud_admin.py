@@ -15,6 +15,7 @@ from psycopg.rows import dict_row
 
 from .app import ensure_schema
 from .scoring import TIERS, normalize_answer
+from .wikipedia import PAGEVIEW_SOURCE, fetch_category_pageviews
 
 
 def connection():
@@ -61,6 +62,29 @@ def import_frequency(filename: Path) -> int:
             entries,
         )
     return len(entries)
+
+
+def import_wikipedia(prompt: str, category: str, limit: int = 200) -> int:
+    prompt = prompt.strip()
+    if not prompt:
+        raise ValueError("Enter the prompt these Wikipedia articles answer.")
+    articles = fetch_category_pageviews(category, limit)
+    with connection() as database:
+        ensure_schema(database)
+        database.executemany(
+            """
+            INSERT INTO answer_frequency
+            (prompt, normalized_answer, answer, occurrences, source)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (prompt, normalized_answer, source) DO UPDATE SET
+                answer = EXCLUDED.answer, occurrences = EXCLUDED.occurrences
+            """,
+            [
+                (prompt, normalize_answer(title), title, views, PAGEVIEW_SOURCE)
+                for title, views in articles
+            ],
+        )
+    return len(articles)
 
 
 def list_reviews() -> list[dict]:
@@ -119,6 +143,12 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     importer = commands.add_parser("import-frequency", help="Import a corpus TSV.")
     importer.add_argument("filename", type=Path)
+    wikipedia = commands.add_parser(
+        "import-wikipedia", help="Import Wikipedia category article pageviews."
+    )
+    wikipedia.add_argument("prompt")
+    wikipedia.add_argument("category")
+    wikipedia.add_argument("--limit", type=int, default=200)
     commands.add_parser("review", help="List answers awaiting manual review.")
     resolver = commands.add_parser("resolve", help="Resolve a pending review.")
     resolver.add_argument("review_id", type=int)
@@ -128,6 +158,9 @@ def main() -> int:
         if args.command == "import-frequency":
             count = import_frequency(args.filename)
             print(f"Imported or updated {count} frequency entries.")
+        elif args.command == "import-wikipedia":
+            count = import_wikipedia(args.prompt, args.category, args.limit)
+            print(f"Imported or updated {count} Wikipedia article frequencies.")
         elif args.command == "review":
             print(json.dumps(list_reviews(), indent=2, default=str))
         else:

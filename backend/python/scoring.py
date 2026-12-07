@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from .wikipedia import PAGEVIEW_SOURCE, fetch_category_pageviews
+
 
 ROOT = Path(__file__).resolve().parents[2]
 DATABASE = ROOT / "krillion.sqlite3"
@@ -286,6 +288,35 @@ def import_frequency_file(database: Path, filename: Path) -> int:
     return len(entries)
 
 
+def import_wikipedia_category(
+    database: Path, prompt: str, category: str, limit: int = 200
+) -> int:
+    prompt = prompt.strip()
+    if not prompt:
+        raise ValueError("Enter the prompt these Wikipedia articles answer.")
+    articles = fetch_category_pageviews(category, limit)
+    connection = connect(database)
+    try:
+        connection.executemany(
+            """
+            INSERT INTO answer_frequency
+            (prompt, normalized_answer, answer, occurrences, source)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(prompt, normalized_answer, source) DO UPDATE SET
+                answer = excluded.answer,
+                occurrences = excluded.occurrences
+            """,
+            [
+                (prompt, normalize_answer(title), title, views, PAGEVIEW_SOURCE)
+                for title, views in articles
+            ],
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    return len(articles)
+
+
 def list_reviews(database: Path) -> list[dict]:
     connection = connect(database)
     try:
@@ -348,6 +379,12 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     importer = commands.add_parser("import-frequency", help="Import a corpus TSV.")
     importer.add_argument("filename", type=Path)
+    wikipedia = commands.add_parser(
+        "import-wikipedia", help="Import Wikipedia category article pageviews."
+    )
+    wikipedia.add_argument("prompt")
+    wikipedia.add_argument("category")
+    wikipedia.add_argument("--limit", type=int, default=200)
     commands.add_parser("review", help="List answers awaiting manual review.")
     resolver = commands.add_parser("resolve", help="Resolve one review entry.")
     resolver.add_argument("review_id", type=int)
@@ -357,6 +394,11 @@ def main() -> int:
         if args.command == "import-frequency":
             count = import_frequency_file(DATABASE, args.filename)
             print(f"Imported or updated {count} frequency entries.")
+        elif args.command == "import-wikipedia":
+            count = import_wikipedia_category(
+                DATABASE, args.prompt, args.category, args.limit
+            )
+            print(f"Imported or updated {count} Wikipedia article frequencies.")
         elif args.command == "review":
             print(json.dumps(list_reviews(DATABASE), indent=2))
         else:
