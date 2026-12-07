@@ -33,9 +33,10 @@ local network.
 The host's SQLite database, or the configured PostgreSQL database for a Vercel
 deployment, may retain answers awaiting manual review and imported frequency
 reference data. The operator is responsible for protecting that database and
-deciding how long to keep it. No answers are sent to an LLM by default. Unknown
-answers receive a provisional Schooler tier and enter the manual-review queue;
-this is not a live rarity calculation.
+deciding how long to keep it. No answers are sent to an LLM by default. An
+answer must match a known answer for its prompt to receive points; unmatched
+answers receive zero points and are not added to the review queue. This is not a
+live rarity calculation.
 
 ## Disclaimers and liability
 

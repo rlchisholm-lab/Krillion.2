@@ -54,19 +54,20 @@ class VercelEntrypointTests(unittest.TestCase):
             result = score_solo(payload)
         self.assertEqual(result, {"suggestion": "spaghetti"})
 
-    def test_unknown_answer_is_not_claimed_as_saved_for_review(self):
+    def test_unknown_answer_is_rejected_without_database(self):
         from backend.python.app import score_solo
 
-        payload = {
-            "prompt": "a pasta dish",
-            "answer": "gnocchi",
-            "lists": [["spaghetti"], [], [], [], [], []],
-        }
-        with patch.dict(os.environ, {"DATABASE_URL": ""}):
-            result = score_solo(payload)
-        self.assertEqual(result["tier"], "Schooler")
-        self.assertTrue(result["review_required"])
-        self.assertFalse(result["review_saved"])
+        for answer in ("China", "hi"):
+            payload = {
+                "prompt": "a pasta dish",
+                "answer": answer,
+                "lists": [["spaghetti"], [], [], [], [], []],
+            }
+            with patch.dict(os.environ, {"DATABASE_URL": ""}):
+                result = score_solo(payload)
+            self.assertTrue(result["invalid_answer"])
+            self.assertEqual(result["points"], 0)
+            self.assertFalse(result["review_saved"])
 
     def test_online_rooms_still_require_database(self):
         from fastapi import HTTPException

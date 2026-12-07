@@ -51,8 +51,8 @@ deployment. The app creates its tables on the first database-backed API
 request. Keep `DATABASE_URL` secret; do not commit it.
 
 Solo scoring works without database setup, using each prompt's bundled
-reference answers. Unknown answers receive a provisional score but cannot be
-saved for manual review until `DATABASE_URL` is configured. Add a managed
+reference answers. Answers not in the prompt's reference or imported frequency
+data receive zero points and are not submitted for review. Add a managed
 PostgreSQL database and set its pooled connection string as `DATABASE_URL` to
 enable persistent answer reviews, imported frequency counts, and online
 multiplayer across serverless invocations. Without it, the health endpoint
@@ -121,11 +121,11 @@ For the local SQLite server, import counts with:
 python3 -m backend.python.scoring import-frequency frequency.tsv
 ```
 
-Spelling suggestions are drawn from that prompt's known answers and must be
-accepted by the player; the game does not silently rewrite an answer. Unknown
-answers receive a provisional Schooler score and enter the local manual-review
-queue. Prompts marked for hybrid review also enter that queue. Review and
-resolve entries on the host machine:
+Close misspellings are automatically corrected only when there is one clear
+match among that prompt's known answers. Answers that do not match a known
+answer are rejected without points; the player can retry until time expires.
+Prompts marked for hybrid review still queue known answers for review. Review
+and resolve entries on the host machine:
 
 ```sh
 python3 -m backend.python.scoring review

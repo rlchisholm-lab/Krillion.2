@@ -261,7 +261,7 @@ class GameHandler(SimpleHTTPRequestHandler):
                 question.get("scoring_mode", "frequency"),
                 accept_uncorrected=payload.get("accept_uncorrected") is True,
             )
-            if "suggestion" in score:
+            if "suggestion" in score or score.get("invalid_answer"):
                 self.send_json(200, score)
                 return
             tier, points = score["tier"], score["points"]

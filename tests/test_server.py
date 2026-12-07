@@ -142,7 +142,7 @@ class LanRoomTests(unittest.TestCase):
         self.assertEqual(result["tier"], "Plankton")
         self.assertFalse(result["review_required"])
 
-    def test_solo_unknown_answer_is_marked_for_review(self):
+    def test_solo_unknown_answer_is_rejected_without_points(self):
         status, result = self.request(
             "/api/score",
             {
@@ -153,8 +153,39 @@ class LanRoomTests(unittest.TestCase):
             },
         )
         self.assertEqual(status, 200)
-        self.assertTrue(result["review_required"])
-        self.assertEqual(result["source"], "Provisional Schooler score")
+        self.assertTrue(result["invalid_answer"])
+        self.assertEqual(result["points"], 0)
+
+    def test_invalid_multiplayer_answer_does_not_lock_player(self):
+        question = {
+            "prompt": "a pasta dish",
+            "lists": [["spaghetti"], [], [], [], [], []],
+        }
+        _, created = self.request(
+            "/api/rooms",
+            {"name": "Host", "questions": [question]},
+        )
+        code = created["room"]["code"]
+        host_id = created["player_id"]
+        _, joined = self.request(
+            f"/api/rooms/{code}/join",
+            {"name": "Guest"},
+        )
+        self.request(f"/api/rooms/{code}/start", {"player_id": host_id})
+
+        status, rejected = self.request(
+            f"/api/rooms/{code}/answer",
+            {"player_id": host_id, "answer": "China"},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(rejected["invalid_answer"])
+
+        status, accepted = self.request(
+            f"/api/rooms/{code}/answer",
+            {"player_id": host_id, "answer": "spaghetti"},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(accepted["room"]["you_answered"])
 
 
 if __name__ == "__main__":

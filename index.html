@@ -304,8 +304,6 @@
     .timer-fill { width: 100%; height: 100%; background: var(--cyan); transition: width .1s linear; }
     .timer-fill.low { background: var(--pink); }
     .form-note { min-height: 12px; margin: 8px 0 0; color: #f6a0b7; font-size: 8px; }
-    .correction-actions { display: flex; justify-content: center; gap: 7px; margin-top: 6px; }
-    .correction-actions button { padding: 5px 8px; border: 1px solid #6be4ed; background: #102745; color: var(--cyan); cursor: pointer; font-size: 8px; }
     .reveal { display: none; }
     .dive-card.revealed .question-entry { display: none; }
     .dive-card.revealed .reveal { display: block; }
@@ -504,10 +502,6 @@
           </form>
           <div class="timer-line" aria-label="Time remaining"><div class="timer-fill" id="timer-fill"></div></div>
           <p class="form-note" id="form-note" aria-live="polite"></p>
-          <div class="correction-actions" id="correction-actions" hidden>
-            <button type="button" id="accept-correction">USE CORRECTION</button>
-            <button type="button" id="keep-answer">KEEP MY ANSWER</button>
-          </div>
         </div>
         <div class="lan-waiting" id="lan-waiting" hidden>
           <strong>ANSWER LOCKED</strong>
@@ -634,7 +628,6 @@
         mode: "unlimited", questions: [], questionIndex: 0, answers: [],
         deadline: 0, timer: 0, depth: 0,
         lan: null, lanPoll: 0, lanPolling: false, lastLanPhase: "",
-        pendingCorrection: null
       };
       const hybridPrompts = new Set(["something in a backpack"]);
 
@@ -829,8 +822,6 @@
         ui.prompt.textContent = `Name ${question.prompt}`;
         ui.input.value = "";
         ui.note.textContent = "";
-        $("#correction-actions").hidden = true;
-        state.pendingCorrection = null;
         ui.card.classList.remove("revealed");
         ui.reveal.hidden = false;
         ui.summary.hidden = true;
@@ -850,10 +841,10 @@
         if (remaining <= 0) submitAnswer(ui.input.value, true);
       }
 
-      function editDistanceOne(left, right) {
+      function editDistance(left, right) {
         const first = Array.from(normalize(left));
         const second = Array.from(normalize(right));
-        if (Math.abs(first.length - second.length) > 1 || first.join("") === second.join("")) return false;
+        if (first.join("") === second.join("")) return 0;
         let row = Array.from({ length: second.length + 1 }, (_, index) => index);
         for (let i = 1; i <= first.length; i++) {
           const next = [i];
@@ -866,24 +857,28 @@
           }
           row = next;
         }
-        return row[second.length] === 1;
+        return row[second.length];
       }
 
       function correctionFor(answer, question) {
-        if (normalize(answer).length < 4) return null;
+        const normalized = normalize(answer);
+        if (normalized.length < 4) return null;
+        const candidates = new Map();
         for (const list of question.lists || []) {
           for (const candidate of list) {
-            if (editDistanceOne(answer, candidate)) return candidate;
+            candidates.set(normalize(candidate), candidate);
           }
         }
-        return null;
-      }
-
-      function offerCorrection(answer, suggestion, timedOut) {
-        state.pendingCorrection = { answer, suggestion, timedOut };
-        ui.note.textContent = `Possible spelling correction: ${suggestion}`;
-        $("#accept-correction").textContent = `USE “${suggestion}”`;
-        $("#correction-actions").hidden = false;
+        const maxDistance = normalized.length >= 8 ? 2 : 1;
+        const matches = [...candidates.entries()]
+          .map(([candidate, value]) => ({
+            value,
+            distance: editDistance(normalized, candidate)
+          }))
+          .filter(match => match.distance > 0 && match.distance <= maxDistance)
+          .sort((left, right) => left.distance - right.distance);
+        if (!matches.length || matches[0].distance === matches[1]?.distance) return null;
+        return matches[0].value;
       }
 
       async function submitAnswer(rawAnswer, timedOut = false, acceptUncorrected = false) {
@@ -909,11 +904,10 @@
         const question = currentQuestion();
         const suggestion = !acceptUncorrected && answer ? correctionFor(answer, question) : null;
         if (suggestion) {
-          offerCorrection(answer, suggestion, timedOut);
-          return;
+          ui.input.value = suggestion;
+          ui.note.textContent = `Corrected spelling to ${suggestion}.`;
+          return submitAnswer(suggestion, timedOut, true);
         }
-        $("#correction-actions").hidden = true;
-        state.pendingCorrection = null;
         let scored;
         try {
           scored = await apiRequest("/api/score", "POST", {
@@ -928,14 +922,32 @@
           return;
         }
         if (scored.suggestion) {
-          offerCorrection(answer, scored.suggestion, timedOut);
-          return;
+          ui.input.value = scored.suggestion;
+          ui.note.textContent = `Corrected spelling to ${scored.suggestion}.`;
+          return submitAnswer(scored.suggestion, timedOut, true);
+        }
+        let resultAnswer = answer;
+        if (scored.invalid_answer) {
+          if (!timedOut) {
+            ui.note.textContent = scored.message;
+            ui.input.focus();
+            state.timer = window.setInterval(updateTimer, 100);
+            updateTimer();
+            return;
+          }
+          resultAnswer = "";
+          scored = {
+            tier: "No answer",
+            points: 0,
+            source: "No valid answer submitted",
+            review_required: false
+          };
         }
         const tier = tiers.find(item => item.name === scored.tier);
         const points = scored.points;
         const result = {
           prompt: question.prompt,
-          answer,
+          answer: resultAnswer,
           tier: scored.tier,
           points,
           source: scored.source,
@@ -946,7 +958,7 @@
         $("#rarity-name").textContent = result.tier.toUpperCase();
         const tierIndex = tiers.findIndex(item => item.name === result.tier);
         $("#rarity-marker").style.width = `${Math.max(8, (tierIndex + 1) / tiers.length * 100)}%`;
-        ui.answer.textContent = answer ? `“${answer}”` : "No answer submitted";
+        ui.answer.textContent = resultAnswer ? `“${resultAnswer}”` : "No answer submitted";
         ui.points.textContent = points ? `+${points} PTS · SINK ${points * 10}m` : "0 PTS · KEEP DIVING";
         ui.reaction.textContent = scored.review_required
           ? `${timedOut ? "Time slipped by with the current. " : ""}Provisional score; ${
@@ -1221,8 +1233,9 @@
           ? correctionFor(answer, currentQuestion())
           : null;
         if (suggestion) {
-          offerCorrection(answer, suggestion, timedOut);
-          return;
+          ui.input.value = suggestion;
+          ui.note.textContent = `Corrected spelling to ${suggestion}.`;
+          return submitLanAnswer(suggestion, timedOut, true);
         }
         try {
           ui.note.textContent = "";
@@ -1232,7 +1245,12 @@
             accept_uncorrected: acceptUncorrected
           });
           if (result.suggestion) {
-            offerCorrection(answer, result.suggestion, timedOut);
+            ui.input.value = result.suggestion;
+            ui.note.textContent = `Corrected spelling to ${result.suggestion}.`;
+            return submitLanAnswer(result.suggestion, timedOut, true);
+          }
+          if (result.invalid_answer) {
+            ui.note.textContent = result.message;
             return;
           }
           renderLanRoom(result.room);
@@ -1308,17 +1326,6 @@
       $("#answer-form").addEventListener("submit", event => {
         event.preventDefault();
         return submitAnswer(ui.input.value);
-      });
-      $("#accept-correction").addEventListener("click", () => {
-        if (!state.pendingCorrection) return;
-        const { suggestion } = state.pendingCorrection;
-        ui.input.value = suggestion;
-        return submitAnswer(suggestion, false, true);
-      });
-      $("#keep-answer").addEventListener("click", () => {
-        if (!state.pendingCorrection) return;
-        const { answer, timedOut } = state.pendingCorrection;
-        return submitAnswer(answer, timedOut, true);
       });
       $("#next-button").addEventListener("click", () => {
         if (state.mode === "lan") advanceLanRound();

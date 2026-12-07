@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import difflib
 import os
 import re
 import secrets
@@ -19,7 +18,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from .scoring import TIERS, normalize_answer
+from .scoring import (
+    TIERS,
+    find_spelling_suggestion,
+    invalid_answer_result,
+    normalize_answer,
+)
 from .game import ApiError, clean_name, clean_questions, room_snapshot
 
 
@@ -191,25 +195,22 @@ def score_from_postgres(
             "review_required": False,
         }
 
-    if not accept_uncorrected and len(normalized) >= 4:
+    if not accept_uncorrected:
         entries = connection.execute(
             """
             SELECT answer, normalized_answer FROM answer_reference
             WHERE prompt = %s
+            UNION
+            SELECT answer, normalized_answer FROM answer_frequency
+            WHERE prompt = %s
             """,
-            (prompt,),
+            (prompt, prompt),
         ).fetchall()
-        candidates = [
-            row["normalized_answer"]
-            for row in entries
-            if abs(len(row["normalized_answer"]) - len(normalized)) <= 1
-        ]
-        matches = difflib.get_close_matches(normalized, candidates, n=1, cutoff=0.82)
-        if matches and matches[0] != normalized:
-            correction = next(
-                row["answer"] for row in entries
-                if row["normalized_answer"] == matches[0]
-            )
+        correction = find_spelling_suggestion(
+            answer,
+            [(row["answer"], row["normalized_answer"]) for row in entries],
+        )
+        if correction:
             return {"suggestion": correction}
 
     reviewed = connection.execute(
@@ -241,9 +242,7 @@ def score_from_postgres(
             source = "Curated reference (no corpus frequency imported)"
             review_required = scoring_mode == "hybrid"
         else:
-            tier_index = 2
-            source = "Provisional Schooler score"
-            review_required = True
+            return invalid_answer_result()
 
     if review_required:
         connection.execute(
@@ -286,22 +285,15 @@ def score_without_database(
         for tier_index, entries in enumerate(lists)
         for entry in entries
     ]
-    if not accept_uncorrected and len(normalized) >= 4:
-        candidates = [
-            (entry, normalize_answer(entry))
-            for entry, _tier_index in references
-            if abs(len(normalize_answer(entry)) - len(normalized)) <= 1
-        ]
-        matches = difflib.get_close_matches(
-            normalized,
-            [candidate for _entry, candidate in candidates],
-            n=1,
-            cutoff=0.82,
+    if not accept_uncorrected:
+        suggestion = find_spelling_suggestion(
+            answer,
+            [
+                (entry, normalize_answer(entry))
+                for entry, _tier_index in references
+            ],
         )
-        if matches and matches[0] != normalized:
-            suggestion = next(
-                entry for entry, candidate in candidates if candidate == matches[0]
-            )
+        if suggestion:
             return {"suggestion": suggestion}
 
     match = next(
@@ -313,14 +305,11 @@ def score_without_database(
         None,
     )
     if match is None:
-        tier_index = 2
-        source = "Provisional Schooler score (review not saved; database not configured)"
-        review_required = True
-    else:
-        tier_index = match
-        source = "Curated reference (database not configured)"
-        review_required = scoring_mode == "hybrid"
+        return invalid_answer_result()
 
+    tier_index = match
+    source = "Curated reference (database not configured)"
+    review_required = scoring_mode == "hybrid"
     tier, points = TIERS[tier_index]
     return {
         "tier": tier,
@@ -512,7 +501,7 @@ def submit_answer(code: str, payload: dict) -> dict:
             question.get("scoring_mode", "frequency"),
             payload.get("accept_uncorrected") is True,
         )
-        if "suggestion" in score:
+        if "suggestion" in score or score.get("invalid_answer"):
             return score
         player["score"] += score["points"]
         room["answers"][player_id] = {

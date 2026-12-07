@@ -40,6 +40,7 @@ def invalid_answer_result() -> dict:
         "points": 0,
         "source": "Answer not in prompt database",
         "review_required": False,
+        "review_saved": False,
     }
 
 
@@ -51,7 +52,7 @@ def find_spelling_suggestion(
         return None
 
     max_length_difference = 2 if len(normalized) >= 8 else 1
-    threshold = 0.72 if len(normalized) >= 8 else 0.80
+    threshold = 0.72
     unique_candidates = {
         candidate_normalized: candidate
         for candidate, candidate_normalized in candidates

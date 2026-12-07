@@ -99,10 +99,17 @@ const window = {
 const localStorage = { getItem() { return null; }, setItem() {} };
 const scoreRequests = [];
 global.fetch = async (path, options) => {
-  scoreRequests.push({ path, request: JSON.parse(options.body) });
+  const request = JSON.parse(options.body);
+  scoreRequests.push({ path, request });
   return {
     ok: true,
     async text() {
+      if (request.answer === "china") {
+        return JSON.stringify({
+          invalid_answer: true,
+          message: "That is not a known answer for this prompt. Try a valid answer."
+        });
+      }
       return JSON.stringify({
         tier: "Plankton",
         points: 10,
@@ -135,16 +142,20 @@ assert.equal(elements.get("reference-dialog").hidden, false);
   elements.get("begin-button").dispatch("click");
   elements.get("answer-input").value = "spagheti";
   await elements.get("answer-form").dispatch("submit");
-  assert.equal(elements.get("correction-actions").hidden, false);
-  assert.match(elements.get("form-note").textContent, /spaghetti/);
-  await elements.get("accept-correction").dispatch("click");
   assert.equal(elements.get("answer-input").value, "spaghetti");
   assert.equal(scoreRequests.length, 1);
   assert.equal(scoreRequests[0].path, "/api/score");
   assert.equal(scoreRequests[0].request.answer, "spaghetti");
   assert.equal(scoreRequests[0].request.accept_uncorrected, true);
   assert.match(elements.get("answer-points").textContent, /\+10 PTS/);
-  console.log("UI controls, typo confirmation, scoring request, LAN dialog, and reference work.");
+
+  elements.get("next-button").dispatch("click");
+  elements.get("answer-input").value = "china";
+  await elements.get("answer-form").dispatch("submit");
+  assert.equal(scoreRequests.length, 2);
+  assert.equal(elements.get("dive-card").classList.contains("revealed"), false);
+  assert.match(elements.get("form-note").textContent, /not a known answer/);
+  console.log("UI controls, typo auto-correction, invalid-answer rejection, LAN dialog, and reference work.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

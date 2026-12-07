@@ -42,23 +42,53 @@ class ScoringDatabaseTests(unittest.TestCase):
         self.assertEqual(rare["tier"], "One in a Krillion")
         self.assertIn("test corpus", rare["source"])
 
-    def test_unknown_answer_waits_for_manual_review(self):
+    def test_unknown_answers_are_rejected_without_points_or_review(self):
+        lists = [["spaghetti"], [], [], [], [], []]
+        for answer in ("China", "hi"):
+            result = score_answer(
+                self.database, "a pasta dish", answer, lists, "hybrid"
+            )
+            self.assertTrue(result["invalid_answer"])
+            self.assertEqual(result["points"], 0)
+        self.assertEqual(list_reviews(self.database), [])
+
+    def test_hybrid_known_answer_waits_for_manual_review(self):
         lists = [["known answer"], [], [], [], [], []]
         result = score_answer(
-            self.database, "a review prompt", "new answer", lists, "hybrid"
+            self.database, "a review prompt", "known answer", lists, "hybrid"
         )
         self.assertTrue(result["review_required"])
-        self.assertEqual(result["tier"], "Schooler")
+        self.assertEqual(result["tier"], "Plankton")
         queued = list_reviews(self.database)
         self.assertEqual(len(queued), 1)
 
         resolve_review(self.database, queued[0]["id"], "Abyssal")
         self.assertEqual(list_reviews(self.database), [])
         rescored = score_answer(
-            self.database, "a review prompt", "new answer", lists, "frequency"
+            self.database, "a review prompt", "known answer", lists, "frequency"
         )
         self.assertEqual(rescored["tier"], "Abyssal")
         self.assertFalse(rescored["review_required"])
+
+    def test_longer_typos_get_a_generous_unique_correction(self):
+        lists = [["ravioli"], [], [], [], [], []]
+        result = score_answer(
+            self.database, "a pasta dish", "ravilooli", lists
+        )
+        self.assertEqual(result, {"suggestion": "ravioli"})
+
+    def test_frequency_articles_are_autocorrect_candidates(self):
+        source = Path(self.temp_dir.name) / "counts.tsv"
+        source.write_text(
+            "prompt\tanswer\toccurrences\tsource\n"
+            "a pasta dish\tRavioli\t100\tWikipedia\n",
+            encoding="utf-8",
+        )
+        import_frequency_file(self.database, source)
+        result = score_answer(
+            self.database, "a pasta dish", "ravilooli", [[] for _ in range(6)]
+        )
+        self.assertEqual(result, {"suggestion": "Ravioli"})
 
 
 if __name__ == "__main__":
