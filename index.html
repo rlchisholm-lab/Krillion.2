@@ -1013,7 +1013,12 @@
         try {
           result = JSON.parse(text);
         } catch {
-          throw new Error("Scoring API not found. Locally, run server.py; on Vercel, deploy app.py and configure DATABASE_URL.");
+          const healthUrl = new URL("/api/health", window.location.origin);
+          throw new Error(
+            `Scoring API returned a non-JSON response (HTTP ${response.status}). ` +
+            `Check ${healthUrl.href}; locally, open the game from forwarded port 8001, ` +
+            "or deploy app.py at the Vercel project root."
+          );
         }
         if (!response.ok) throw new Error(result.error || `LAN request failed (${response.status}).`);
         return result;

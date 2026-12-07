@@ -98,12 +98,15 @@ const window = {
 };
 const localStorage = { getItem() { return null; }, setItem() {} };
 const scoreRequests = [];
+let responseIsHtml = false;
 global.fetch = async (path, options) => {
   const request = JSON.parse(options.body);
   scoreRequests.push({ path, request });
   return {
-    ok: true,
+    ok: !responseIsHtml,
+    status: responseIsHtml ? 404 : 200,
     async text() {
+      if (responseIsHtml) return "<!doctype html><title>Not found</title>";
       if (request.answer === "china") {
         return JSON.stringify({
           invalid_answer: true,
@@ -155,7 +158,13 @@ assert.equal(elements.get("reference-dialog").hidden, false);
   assert.equal(scoreRequests.length, 2);
   assert.equal(elements.get("dive-card").classList.contains("revealed"), false);
   assert.match(elements.get("form-note").textContent, /not a known answer/);
-  console.log("UI controls, typo auto-correction, invalid-answer rejection, LAN dialog, and reference work.");
+
+  responseIsHtml = true;
+  elements.get("answer-input").value = "ravioli";
+  await elements.get("answer-form").dispatch("submit");
+  assert.match(elements.get("form-note").textContent, /non-JSON response \(HTTP 404\)/);
+  assert.match(elements.get("form-note").textContent, /http:\/\/localhost:8001\/api\/health/);
+  console.log("UI controls, typo auto-correction, invalid-answer rejection, API diagnostics, LAN dialog, and reference work.");
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
