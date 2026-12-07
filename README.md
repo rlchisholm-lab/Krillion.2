@@ -50,6 +50,21 @@ disabled. A 404 there means the Python entrypoint was not included in that
 deployment. The app creates its tables on the first database-backed API
 request. Keep `DATABASE_URL` secret; do not commit it.
 
+## Deploy the frontend on Netlify
+
+Netlify can host the static game page, but this project's scoring and
+multiplayer API is Python and must run on a separate Python service. Netlify's
+build uses `netlify.toml` to publish `index.html` and proxy `/api/*` to that
+service. In Netlify, set the `KRILLION_API_URL` environment variable to the
+backend's origin (for example, `https://your-api.example.com`), then deploy
+from the repository root. The URL must not include a path such as `/api`.
+
+Deploy `app.py` as the Python API on a host that supports FastAPI. For example,
+on Render use `pip install -r requirements.txt` as the build command and
+`uvicorn app:app --host 0.0.0.0 --port $PORT` as the start command. Configure
+`DATABASE_URL` on that API service for persistent Wikipedia frequencies,
+reviews, and online multiplayer. Netlify itself does not run this Python API.
+
 Solo scoring works without database setup, using each prompt's bundled
 reference answers. Answers not in the prompt's reference or imported frequency
 data receive zero points and are not submitted for review. Add a managed
@@ -154,6 +169,7 @@ machine.
 - `backend/python/` — domain helpers, APIs, SQLite scoring, Wikipedia importer, and cloud admin
 - `app.py` — Vercel entrypoint
 - `vercel.json` — includes the HTML page in the Vercel Python function bundle
+- `netlify.toml` and `netlify/build.mjs` — build the Netlify page and proxy its API calls
 - `server.py` — local-server compatibility launcher
 - `cloud_admin.py` — PostgreSQL review/import compatibility launcher
 - `tests/test_server.py` — multiplayer room and scoring tests

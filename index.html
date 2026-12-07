@@ -1017,7 +1017,7 @@
           throw new Error(
             `Scoring API returned a non-JSON response (HTTP ${response.status}). ` +
             `Check ${healthUrl.href}; locally, open the game from forwarded port 8001, ` +
-            "or deploy app.py at the Vercel project root."
+            "set KRILLION_API_URL on Netlify, or deploy app.py at the Vercel project root."
           );
         }
         if (!response.ok) throw new Error(result.error || `LAN request failed (${response.status}).`);
