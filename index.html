@@ -1014,10 +1014,13 @@
           result = JSON.parse(text);
         } catch {
           const healthUrl = new URL("/api/health", window.location.origin);
+          const recoveryHint = response.status === 501
+            ? "A static file server cannot handle scoring requests; stop it and run `python3 server.py --host 0.0.0.0 --port 8000`."
+            : `Check ${healthUrl.href}; open the game on localhost:8000 or its forwarded port, ` +
+              "and make sure the Python server is running.";
           throw new Error(
             `Scoring API returned a non-JSON response (HTTP ${response.status}). ` +
-            `Check ${healthUrl.href}; open the game on localhost:8000 or its forwarded port, ` +
-            "and make sure the Python server is running."
+            recoveryHint
           );
         }
         if (!response.ok) throw new Error(result.error || `LAN request failed (${response.status}).`);

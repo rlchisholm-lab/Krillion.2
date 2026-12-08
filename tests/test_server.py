@@ -138,6 +138,18 @@ class LanRoomTests(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertIn("not accepting", error["error"])
 
+    def test_room_snapshot_get_endpoint_is_not_treated_as_unknown_api(self):
+        question = {"prompt": "a fish", "lists": [[], [], [], [], [], []]}
+        _, created = self.request(
+            "/api/rooms", {"name": "Host", "questions": [question]}
+        )
+        code = created["room"]["code"]
+        status, room = self.request(
+            f"/api/rooms/{code}?player_id={created['player_id']}"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(room["code"], code)
+
     def test_solo_endpoint_suggests_correction_and_scores_confirmed_answer(self):
         payload = {
             "prompt": "a typo test",

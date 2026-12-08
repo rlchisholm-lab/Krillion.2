@@ -64,9 +64,6 @@ class GameHandler(SimpleHTTPRequestHandler):
                 {"ok": True, "database": "connected", "multiplayer": "lan"},
             )
             return
-        if parsed.path.startswith("/api/"):
-            self.send_json(404, {"error": "Unknown API endpoint."})
-            return
         match = re.fullmatch(r"/api/rooms/([A-Z2-9]{6})", parsed.path)
         if match:
             player_id = parse_qs(parsed.query).get("player_id", [""])[0]
@@ -74,6 +71,9 @@ class GameHandler(SimpleHTTPRequestHandler):
                 self.get_room(match.group(1), player_id)
             except ApiError as error:
                 self.send_json(error.status, {"error": str(error)})
+            return
+        if parsed.path.startswith("/api/"):
+            self.send_json(404, {"error": "Unknown API endpoint."})
             return
         super().do_GET()
 

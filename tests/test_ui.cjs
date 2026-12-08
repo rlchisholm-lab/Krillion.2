@@ -99,12 +99,13 @@ const window = {
 const localStorage = { getItem() { return null; }, setItem() {} };
 const scoreRequests = [];
 let responseIsHtml = false;
+let responseStatus = 404;
 global.fetch = async (path, options) => {
   const request = JSON.parse(options.body);
   scoreRequests.push({ path, request });
   return {
     ok: !responseIsHtml,
-    status: responseIsHtml ? 404 : 200,
+    status: responseIsHtml ? responseStatus : 200,
     async text() {
       if (responseIsHtml) return "<!doctype html><title>Not found</title>";
       if (request.answer === "china") {
@@ -164,6 +165,10 @@ assert.equal(elements.get("reference-dialog").hidden, false);
   await elements.get("answer-form").dispatch("submit");
   assert.match(elements.get("form-note").textContent, /non-JSON response \(HTTP 404\)/);
   assert.match(elements.get("form-note").textContent, /http:\/\/localhost:8000\/api\/health/);
+  responseStatus = 501;
+  await elements.get("answer-form").dispatch("submit");
+  assert.match(elements.get("form-note").textContent, /static file server cannot handle scoring requests/);
+  assert.match(elements.get("form-note").textContent, /python3 server\.py --host 0\.0\.0\.0 --port 8000/);
   console.log("UI controls, typo auto-correction, invalid-answer rejection, API diagnostics, LAN dialog, and reference work.");
 })().catch(error => {
   console.error(error);
