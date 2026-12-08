@@ -26,10 +26,12 @@ and API calls will use it automatically. The server binds to all interfaces
 for port forwarding and LAN play.
 
 The server creates `krillion.sqlite3` when `/api/health` is checked or the
-first scored answer is submitted. The health endpoint verifies the SQLite
-database and reports its status. The database stores curated answer references,
-imported frequency counts, and answers awaiting manual review. Keep it private
-to the host machine; it is not committed to the repository.
+first scored answer is submitted. On first use, it seeds every game prompt and
+its curated answer tiers from `backend/python/prompts.json`. The browser loads
+shuffled decks from this SQLite catalog, and scoring and typo suggestions use
+the same database records. The database also stores imported frequency counts
+and answers awaiting manual review. Keep it private to the host machine; it is
+not committed to the repository.
 
 For LAN multiplayer, keep the host computer and players on the same local
 network. The host opens the game, chooses **LAN Multiplayer → Host a Dive**,
@@ -101,7 +103,7 @@ machine.
 ## Project files
 
 - `index.html` — pixel-art interface and browser game
-- `backend/python/` — domain helpers, local HTTP API, SQLite scoring, and Wikipedia importer
+- `backend/python/` — local HTTP API, SQLite scoring, prompt catalog, and Wikipedia importer
 - `server.py` — local-server compatibility launcher
 - `tests/test_server.py` — multiplayer room and scoring tests
 - `tests/test_scoring.py` — database scoring, import, and review tests

@@ -208,6 +208,19 @@ new Function("document", "window", "localStorage", match[1])(document, window, l
   await elements.get("begin-button").dispatch("click");
   assert.equal(promptRequestCount, 3);
   assert.equal(elements.get("question-prompt").textContent, "Name a breakfast food");
+  elements.get("answer-input").value = "eggs benedict";
+  await elements.get("answer-form").dispatch("submit");
+  await elements.get("next-button").dispatch("click");
+  assert.equal(elements.get("question-prompt").textContent, "Name a shoe brand");
+  elements.get("answer-input").value = "nike";
+  await elements.get("answer-form").dispatch("submit");
+  await elements.get("next-button").dispatch("click");
+  assert.equal(elements.get("question-prompt").textContent, "Name a pasta dish");
+  elements.get("answer-input").value = "spaghetti";
+  await elements.get("answer-form").dispatch("submit");
+  await elements.get("next-button").dispatch("click");
+  assert.equal(promptRequestCount, 4);
+  assert.equal(elements.get("question-prompt").textContent, "Name a breakfast food");
   console.log("UI controls, typo auto-correction, invalid-answer rejection, API diagnostics, LAN dialog, and reference work.");
 })().catch(error => {
   console.error(error);

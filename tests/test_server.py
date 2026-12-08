@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 from functools import partial
 from pathlib import Path
+from unittest.mock import patch
 
 import backend.python.server as server
 from backend.python.server import GameHandler, GameServer
@@ -65,6 +66,14 @@ class LanRoomTests(unittest.TestCase):
             len({question["prompt"] for question in archive["questions"]}),
             44,
         )
+        with patch(
+            "backend.python.scoring.random.shuffle",
+            side_effect=lambda questions: questions.reverse(),
+        ):
+            status, reordered = self.request("/api/prompts?mode=unlimited")
+        self.assertEqual(status, 200)
+        prompts = [question["prompt"] for question in reordered["questions"]]
+        self.assertEqual(prompts, sorted(prompts, reverse=True))
         breakfast = next(
             question
             for question in archive["questions"]

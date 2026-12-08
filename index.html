@@ -926,7 +926,7 @@
           source: scored.source,
           review_required: scored.review_required
         };
-        state.answers.push(result);
+        if (state.mode !== "unlimited") state.answers.push(result);
         setDepth(state.depth + points * 10);
         $("#rarity-name").textContent = result.tier.toUpperCase();
         const tierIndex = tiers.findIndex(item => item.name === result.tier);
@@ -1312,7 +1312,7 @@
       $("#next-button").addEventListener("click", () => {
         if (state.mode === "lan") advanceLanRound();
         else if (state.mode !== "unlimited" && state.questionIndex === state.questions.length - 1) finishDive();
-        else advance();
+        else return advance();
       });
       $("#quit-button").addEventListener("click", async () => {
         clearInterval(state.timer);

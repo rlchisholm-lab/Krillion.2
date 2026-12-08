@@ -361,12 +361,6 @@ def score_answer(
                 "review_required": False,
             }
 
-        if not accept_uncorrected:
-            suggestion = suggest_answer(connection, prompt, answer)
-            if suggestion:
-                connection.commit()
-                return {"suggestion": suggestion}
-
         exact = connection.execute(
             """
             SELECT tier_index FROM answer_reference
@@ -381,12 +375,18 @@ def score_answer(
             """,
             (prompt, normalized),
         ).fetchone()
+        frequency = _frequency_tier(connection, prompt, normalized)
+        if not accept_uncorrected and not (exact or reviewed or frequency):
+            suggestion = suggest_answer(connection, prompt, answer)
+            if suggestion:
+                connection.commit()
+                return {"suggestion": suggestion}
+
         if reviewed:
             tier_index = reviewed["resolved_tier"]
             source = "Manual review"
             needs_review = False
         else:
-            frequency = _frequency_tier(connection, prompt, normalized)
             if frequency:
                 tier_index, source = frequency
                 needs_review = scoring_mode == "hybrid"

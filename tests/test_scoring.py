@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from backend.python.scoring import (
     connect,
@@ -112,6 +113,19 @@ class ScoringDatabaseTests(unittest.TestCase):
             self.database, "a breakfast food", "eggs benadict", lists
         )
         self.assertEqual(result, {"suggestion": "eggs benedict"})
+
+    def test_exact_known_answer_is_not_replaced_by_a_typo_suggestion(self):
+        with patch(
+            "backend.python.scoring.suggest_answer", return_value="wrong answer"
+        ) as suggestion:
+            result = score_answer(
+                self.database,
+                "a breakfast food",
+                "eggs benedict",
+                [[] for _ in range(6)],
+            )
+        suggestion.assert_not_called()
+        self.assertIn("points", result)
 
     def test_frequency_articles_are_autocorrect_candidates(self):
         source = Path(self.temp_dir.name) / "counts.tsv"
