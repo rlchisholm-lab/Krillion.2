@@ -7,6 +7,7 @@ import argparse
 import csv
 import difflib
 import json
+import random
 import sqlite3
 import sys
 import time
@@ -18,6 +19,8 @@ from .wikipedia import PAGEVIEW_SOURCE, fetch_category_pageviews
 
 ROOT = Path(__file__).resolve().parents[2]
 DATABASE = ROOT / "krillion.sqlite3"
+PROMPT_DATA = Path(__file__).with_name("prompts.json")
+PROMPT_CATALOG_VERSION = "1"
 TIERS = (
     ("Plankton", 10),
     ("Minnow", 20),
@@ -78,6 +81,66 @@ def find_spelling_suggestion(
     return matches[0][1]
 
 
+def _seed_prompt_catalog(connection: sqlite3.Connection) -> None:
+    catalog = json.loads(PROMPT_DATA.read_text(encoding="utf-8"))
+    if not isinstance(catalog, dict):
+        raise ValueError("The prompt catalog must be a JSON object.")
+
+    seeded = 0
+    for mode in ("archive", "nba", "worldcup"):
+        questions = catalog.get(mode)
+        if not isinstance(questions, list):
+            raise ValueError(f"The prompt catalog is missing the {mode} deck.")
+        for question in questions:
+            if not isinstance(question, dict):
+                raise ValueError(f"Invalid prompt data in the {mode} deck.")
+            prompt = question.get("prompt")
+            lists = question.get("lists")
+            scoring_mode = question.get("scoring_mode", "frequency")
+            if (
+                not isinstance(prompt, str)
+                or not prompt.strip()
+                or not isinstance(lists, list)
+                or len(lists) != len(TIERS)
+                or scoring_mode not in ("frequency", "hybrid")
+            ):
+                raise ValueError(f"Invalid prompt data for {prompt!r}.")
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO game_prompt (prompt, mode, scoring_mode)
+                VALUES (?, ?, ?)
+                """,
+                (prompt, mode, scoring_mode),
+            )
+            for tier_index, answers in enumerate(lists):
+                if not isinstance(answers, list):
+                    raise ValueError(f"Invalid answer tiers for {prompt!r}.")
+                for answer in answers:
+                    if not isinstance(answer, str) or not normalize_answer(answer):
+                        raise ValueError(f"Invalid answer in prompt {prompt!r}.")
+                    connection.execute(
+                        """
+                        INSERT OR IGNORE INTO answer_reference
+                        (prompt, normalized_answer, answer, tier_index)
+                        VALUES (?, ?, ?, ?)
+                        """,
+                        (prompt, normalize_answer(answer), answer, tier_index),
+                    )
+            seeded += 1
+
+    if not seeded:
+        raise ValueError("The prompt catalog is empty.")
+    connection.execute(
+        """
+        INSERT INTO prompt_catalog_metadata (name, value)
+        VALUES ('version', ?)
+        ON CONFLICT(name) DO UPDATE SET value = excluded.value
+        """,
+        (PROMPT_CATALOG_VERSION,),
+    )
+    connection.commit()
+
+
 def connect(database: Path = DATABASE) -> sqlite3.Connection:
     connection = sqlite3.connect(database)
     connection.row_factory = sqlite3.Row
@@ -109,9 +172,83 @@ def connect(database: Path = DATABASE) -> sqlite3.Connection:
             created_at REAL NOT NULL,
             UNIQUE (prompt, normalized_answer)
         );
+        CREATE TABLE IF NOT EXISTS game_prompt (
+            prompt TEXT PRIMARY KEY,
+            mode TEXT NOT NULL CHECK (mode IN ('archive', 'nba', 'worldcup')),
+            scoring_mode TEXT NOT NULL CHECK (scoring_mode IN ('frequency', 'hybrid'))
+        );
+        CREATE TABLE IF NOT EXISTS prompt_catalog_metadata (
+            name TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
         """
     )
+    version = connection.execute(
+        "SELECT value FROM prompt_catalog_metadata WHERE name = 'version'"
+    ).fetchone()
+    if version is None or version["value"] != PROMPT_CATALOG_VERSION:
+        _seed_prompt_catalog(connection)
     return connection
+
+
+def _prompt_data(
+    connection: sqlite3.Connection, prompt: str
+) -> Optional[dict]:
+    row = connection.execute(
+        "SELECT prompt, mode, scoring_mode FROM game_prompt WHERE prompt = ?",
+        (prompt,),
+    ).fetchone()
+    if row is None:
+        return None
+
+    lists: list[list[str]] = [[] for _ in TIERS]
+    answers = connection.execute(
+        """
+        SELECT answer, tier_index FROM answer_reference
+        WHERE prompt = ? ORDER BY tier_index, normalized_answer
+        """,
+        (prompt,),
+    ).fetchall()
+    for answer in answers:
+        lists[answer["tier_index"]].append(answer["answer"])
+    return {
+        "prompt": row["prompt"],
+        "lists": lists,
+        "scoring_mode": row["scoring_mode"],
+        "category": row["mode"],
+    }
+
+
+def prompt_from_database(database: Path, prompt: str) -> Optional[dict]:
+    connection = connect(database)
+    try:
+        return _prompt_data(connection, prompt)
+    finally:
+        connection.close()
+
+
+def prompt_deck_from_database(database: Path, mode: str) -> list[dict]:
+    deck_mode = {"unlimited": "archive", "nba": "nba", "worldcup": "worldcup"}.get(mode)
+    if deck_mode is None:
+        raise ValueError("Choose unlimited, nba, or worldcup mode.")
+
+    connection = connect(database)
+    try:
+        prompts = connection.execute(
+            "SELECT prompt FROM game_prompt WHERE mode = ? ORDER BY prompt",
+            (deck_mode,),
+        ).fetchall()
+        deck = []
+        for row in prompts:
+            question = _prompt_data(connection, row["prompt"])
+            if question is not None:
+                deck.append(question)
+        if not deck:
+            raise ValueError(f"The {mode} prompt deck is empty.")
+        random.shuffle(deck)
+        return deck
+    finally:
+        connection.close()
 
 
 def register_question(
@@ -136,9 +273,14 @@ def suggest_answer(
 ) -> Optional[str]:
     rows = connection.execute(
         """
-        SELECT answer, normalized_answer FROM answer_reference WHERE prompt = ?
-        UNION
-        SELECT answer, normalized_answer FROM answer_frequency WHERE prompt = ?
+        SELECT answer, normalized_answer FROM (
+            SELECT answer, normalized_answer, 0 AS priority
+            FROM answer_reference WHERE prompt = ?
+            UNION ALL
+            SELECT answer, normalized_answer, 1 AS priority
+            FROM answer_frequency WHERE prompt = ?
+        )
+        ORDER BY normalized_answer, priority, answer COLLATE NOCASE
         """,
         (prompt, prompt),
     ).fetchall()

@@ -3,8 +3,11 @@ import unittest
 from pathlib import Path
 
 from backend.python.scoring import (
+    connect,
     import_frequency_file,
     list_reviews,
+    prompt_deck_from_database,
+    prompt_from_database,
     resolve_review,
     score_answer,
 )
@@ -17,6 +20,32 @@ class ScoringDatabaseTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp_dir.cleanup()
+
+    def test_database_seeds_all_game_prompt_decks_and_answer_references(self):
+        archive = prompt_deck_from_database(self.database, "unlimited")
+        nba = prompt_deck_from_database(self.database, "nba")
+        worldcup = prompt_deck_from_database(self.database, "worldcup")
+        self.assertEqual(len(archive), 44)
+        self.assertEqual(len(nba), 7)
+        self.assertEqual(len(worldcup), 7)
+        self.assertEqual(len({question["prompt"] for question in archive}), 44)
+        self.assertTrue(
+            all(
+                len(question["lists"]) == 6
+                for question in archive + nba + worldcup
+            )
+        )
+
+        breakfast = prompt_from_database(self.database, "a breakfast food")
+        if breakfast is None:
+            self.fail("Breakfast prompt was not seeded.")
+        self.assertIn("eggs benedict", breakfast["lists"][1])
+        connection = connect(self.database)
+        try:
+            count = connection.execute("SELECT COUNT(*) FROM game_prompt").fetchone()[0]
+        finally:
+            connection.close()
+        self.assertEqual(count, 58)
 
     def test_imported_frequency_counts_determine_mechanical_rarity(self):
         question = {

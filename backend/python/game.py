@@ -113,12 +113,14 @@ def room_snapshot(room: dict, player_id: str) -> dict:
         room["phase"] = "reveal"
 
     answers = room["answers"]
+    question_data = room["questions"][room["round"] % len(room["questions"])]
     return {
         "code": room["code"],
         "phase": room["phase"],
         "round": room["round"],
         "question_count": len(room["questions"]),
-        "question": room["questions"][room["round"] % len(room["questions"])]["prompt"],
+        "question": question_data["prompt"],
+        "question_data": question_data,
         "time_remaining": max(0, room["deadline"] - now) if room["phase"] == "question" else 0,
         "is_host": room["host_id"] == player_id,
         "you_answered": player_id in answers,

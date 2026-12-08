@@ -97,12 +97,25 @@ const window = {
   addEventListener() {}
 };
 const localStorage = { getItem() { return null; }, setItem() {} };
-const originalRandom = Math.random;
-Math.random = () => 0.999999;
 const scoreRequests = [];
+const promptDeck = [
+  { prompt: "a pasta dish", lists: [["spaghetti"], [], [], [], [], []] },
+  { prompt: "a shoe brand", lists: [["nike"], [], [], [], [], []] },
+  { prompt: "a breakfast food", lists: [[], ["eggs benedict"], [], [], [], []] }
+];
+let promptRequestCount = 0;
 let responseIsHtml = false;
 let responseStatus = 404;
 global.fetch = async (path, options) => {
+  if (path.startsWith("/api/prompts?mode=")) {
+    promptRequestCount += 1;
+    const questions = promptRequestCount <= 2 ? promptDeck : [...promptDeck].reverse();
+    return {
+      ok: true,
+      status: 200,
+      async text() { return JSON.stringify({ questions }); }
+    };
+  }
   const request = JSON.parse(options.body);
   scoreRequests.push({ path, request });
   return {
@@ -110,6 +123,12 @@ global.fetch = async (path, options) => {
     status: responseIsHtml ? responseStatus : 200,
     async text() {
       if (responseIsHtml) return "<!doctype html><title>Not found</title>";
+      if (request.answer === "spagheti" && !request.accept_uncorrected) {
+        return JSON.stringify({ suggestion: "spaghetti" });
+      }
+      if (request.answer === "eggs benadict" && !request.accept_uncorrected) {
+        return JSON.stringify({ suggestion: "eggs benedict" });
+      }
       if (request.answer === "china") {
         return JSON.stringify({
           invalid_answer: true,
@@ -128,38 +147,38 @@ global.fetch = async (path, options) => {
 
 new Function("document", "window", "localStorage", match[1])(document, window, localStorage);
 
-elements.get("begin-button").dispatch("click");
-assert.equal(elements.get("home-screen").hidden, true);
-assert.equal(elements.get("dive-screen").hidden, false);
-assert.match(elements.get("question-prompt").textContent, /^Name /);
-
-elements.get("quit-button").dispatch("click");
-elements.get("all-modes-button").dispatch("click");
-assert.equal(elements.get("mode-panel").hidden, false);
-elements.get("lan-button").dispatch("click");
-assert.equal(elements.get("lan-dialog").hidden, false);
-elements.get("close-lan").dispatch("click");
-elements.get("browse-button").dispatch("click");
-assert.equal(elements.get("reference-dialog").hidden, false);
-
 (async () => {
-  await new Promise(resolve => setImmediate(resolve));
+  await elements.get("begin-button").dispatch("click");
+  assert.equal(elements.get("home-screen").hidden, true);
+  assert.equal(elements.get("dive-screen").hidden, false);
+  assert.equal(elements.get("question-prompt").textContent, "Name a pasta dish");
+
+  await elements.get("quit-button").dispatch("click");
+  elements.get("all-modes-button").dispatch("click");
+  assert.equal(elements.get("mode-panel").hidden, false);
+  elements.get("lan-button").dispatch("click");
+  assert.equal(elements.get("lan-dialog").hidden, false);
+  await elements.get("close-lan").dispatch("click");
+  elements.get("browse-button").dispatch("click");
+  assert.equal(elements.get("reference-dialog").hidden, false);
   elements.get("close-reference").dispatch("click");
-  elements.get("begin-button").dispatch("click");
+
+  await elements.get("begin-button").dispatch("click");
   elements.get("answer-input").value = "spagheti";
   assert.equal(elements.get("question-prompt").textContent, "Name a pasta dish");
   await elements.get("answer-form").dispatch("submit");
   assert.equal(elements.get("answer-input").value, "spaghetti");
-  assert.equal(scoreRequests.length, 1);
+  assert.equal(scoreRequests.length, 2);
   assert.equal(scoreRequests[0].path, "/api/score");
-  assert.equal(scoreRequests[0].request.answer, "spaghetti");
-  assert.equal(scoreRequests[0].request.accept_uncorrected, true);
+  assert.equal(scoreRequests[0].request.answer, "spagheti");
+  assert.equal(scoreRequests[1].request.answer, "spaghetti");
+  assert.equal(scoreRequests[1].request.accept_uncorrected, true);
   assert.match(elements.get("answer-points").textContent, /\+10 PTS/);
 
-  elements.get("next-button").dispatch("click");
+  await elements.get("next-button").dispatch("click");
   elements.get("answer-input").value = "china";
   await elements.get("answer-form").dispatch("submit");
-  assert.equal(scoreRequests.length, 2);
+  assert.equal(scoreRequests.length, 3);
   assert.equal(elements.get("dive-card").classList.contains("revealed"), false);
   assert.match(elements.get("form-note").textContent, /not a known answer/);
 
@@ -186,10 +205,9 @@ assert.equal(elements.get("reference-dialog").hidden, false);
   assert.notEqual(elements.get("dive-screen").style["--depth-darkness"], "0.000");
 
   await elements.get("quit-button").dispatch("click");
-  Math.random = () => 0;
-  elements.get("begin-button").dispatch("click");
-  assert.notEqual(elements.get("question-prompt").textContent, "Name a pasta dish");
-  Math.random = originalRandom;
+  await elements.get("begin-button").dispatch("click");
+  assert.equal(promptRequestCount, 3);
+  assert.equal(elements.get("question-prompt").textContent, "Name a breakfast food");
   console.log("UI controls, typo auto-correction, invalid-answer rejection, API diagnostics, LAN dialog, and reference work.");
 })().catch(error => {
   console.error(error);

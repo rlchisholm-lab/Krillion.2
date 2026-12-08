@@ -194,6 +194,7 @@
       letter-spacing: .17em;
       transition: transform .12s, filter .12s;
     }
+    .home-error { min-height: 12px; margin: 8px 0 0; color: #781b3c; font-size: 9px; font-weight: 800; }
     .lan-button {
       width: min(352px, 100%);
       min-height: 42px;
@@ -464,6 +465,7 @@
         </button>
       </div>
       <button class="begin-button" id="begin-button" type="button">✦　BEGIN DESCENT　✦</button>
+      <p class="home-error" id="home-error" role="status" aria-live="polite"></p>
       <button class="lan-button" id="lan-button" type="button">▣　LAN MULTIPLAYER</button>
       <div class="sports-row">
         <button class="sports-button" type="button" data-mode="nba">🏀 NBA <small>Free ↗</small></button>
@@ -602,85 +604,6 @@
         { name: "Abyssal", points: 70, reaction: "Deep cut. You found a rare current." },
         { name: "One in a Krillion", points: 100, reaction: "Ridiculously rare. Straight to the ocean floor." }
       ];
-      const promptArchive = [
-        [
-          { prompt: "a pasta dish", lists: [["spaghetti", "lasagna", "mac and cheese"], ["carbonara", "ravioli"], ["cacio e pepe", "baked ziti"], ["pizzoccheri", "trofie al pesto"], ["pasta alla norcina"], ["su filindeu"]] },
-          { prompt: "a shoe brand", lists: [["nike", "adidas", "converse"], ["vans", "puma"], ["new balance", "asics"], ["karhu", "onitsuka tiger"], ["gola"], ["kronan"]] },
-          { prompt: "a breakfast food", lists: [["pancakes", "eggs", "cereal"], ["toast", "waffles", "eggs benedict"], ["shakshuka", "granola"], ["kedgeree", "arepa"], ["kaya toast"], ["hongeo"]] },
-          { prompt: "a pizza topping", lists: [["pepperoni", "mushrooms", "olives"], ["pineapple", "sausage"], ["anchovies", "artichoke"], ["nduja", "soppressata"], ["capers"], ["'nduja and honey"]] },
-          { prompt: "a board game", lists: [["monopoly", "chess", "scrabble"], ["catan", "clue"], ["azul", "ticket to ride"], ["carcassonne", "patchwork"], ["tigris and euphrates"], ["khet"]] },
-          { prompt: "an ocean animal", lists: [["dolphin", "shark", "whale"], ["octopus", "sea turtle"], ["manta ray", "jellyfish"], ["nudibranch", "sea cucumber"], ["blobfish"], ["leafy seadragon"]] },
-          { prompt: "a city with a subway", lists: [["new york", "london", "paris"], ["tokyo", "seoul"], ["madrid", "montreal"], ["tashkent", "almaty"], ["pyongyang"], ["novosibirsk"]] }
-        ],
-        [
-          { prompt: "a sandwich", lists: [["blt", "grilled cheese", "club sandwich"], ["pb and j", "tuna melt"], ["banh mi", "reuben"], ["muffuletta", "cemita"], ["francesinha"], ["smorrebrod"]] },
-          { prompt: "a fish", lists: [["salmon", "tuna", "cod"], ["trout", "haddock"], ["halibut", "monkfish"], ["opah", "wolffish"], ["oarfish"], ["barreleye"]] },
-          { prompt: "a musical instrument", lists: [["guitar", "piano", "drums"], ["violin", "trumpet"], ["cello", "theremin"], ["nyckelharpa", "glass harmonica"], ["serpent"], ["crwth"]] },
-          { prompt: "a fruit", lists: [["apple", "banana", "orange"], ["grapes", "watermelon"], ["guava", "persimmon"], ["rambutan", "salak"], ["ackee"], ["miracle berry"]] },
-          { prompt: "a sport", lists: [["soccer", "basketball", "tennis"], ["baseball", "hockey"], ["rugby", "curling"], ["sepak takraw", "kabaddi"], ["bossaball"], ["underwater hockey"]] },
-          { prompt: "a dog breed", lists: [["labrador", "poodle", "bulldog"], ["beagle", "dachshund"], ["shiba inu", "corgi"], ["komondor", "xoloitzcuintli"], ["telomian"], ["new guinea singing dog"]] },
-          { prompt: "an ice cream flavor", lists: [["vanilla", "chocolate", "strawberry"], ["mint chocolate chip", "cookie dough"], ["pistachio", "coffee"], ["ube", "black sesame"], ["burnt honey"], ["mastic"]] }
-        ],
-        [
-          { prompt: "a breakfast cereal", lists: [["cheerios", "corn flakes", "frosted flakes"], ["rice krispies", "granola"], ["grape nuts", "muesli"], ["wheatena", "all bran"], ["farina"], ["wheatabix minis"]] },
-          { prompt: "a soup", lists: [["chicken noodle", "tomato soup", "miso soup"], ["clam chowder", "minestrone"], ["pho", "gazpacho"], ["avgolemono", "salmorejo"], ["waterzooi"], ["sopa de ajo"]] },
-          { prompt: "a pasta shape", lists: [["spaghetti", "penne", "fusilli"], ["farfalle", "macaroni"], ["orecchiette", "cavatappi"], ["cavatelli", "trofie"], ["su filindeu"], ["fregula"]] },
-          { prompt: "a music genre", lists: [["pop", "rock", "hip hop"], ["jazz", "country"], ["reggae", "shoegaze"], ["chiptune", "math rock"], ["zeuhl"], ["lowercase"]] },
-          { prompt: "a card game", lists: [["poker", "solitaire", "uno"], ["go fish", "rummy"], ["bridge", "euchre"], ["skat", "pinochle"], ["tarneeb"], ["belote"]] },
-          { prompt: "something in a backpack", lists: [["book", "notebook", "charger"], ["water bottle", "laptop"], ["umbrella", "headphones"], ["compass", "sewing kit"], ["sextant"], ["field microscope"]] },
-          { prompt: "a dessert", lists: [["cake", "cookies", "ice cream"], ["brownies", "cheesecake"], ["tiramisu", "pavlova"], ["kulfi", "clafoutis"], ["spaghettieis"], ["cranachan"]] }
-        ],
-        [
-          { prompt: "a type of bread", lists: [["sourdough", "baguette", "sandwich bread"], ["ciabatta", "naan"], ["pumpernickel", "focaccia"], ["injera", "lavash"], ["borodinsky bread"], ["rugbrød"]] },
-          { prompt: "a vegetable", lists: [["carrot", "potato", "onion"], ["broccoli", "spinach"], ["okra", "fennel"], ["kohlrabi", "celeriac"], ["ulluco"], ["sea kale"]] },
-          { prompt: "a bird", lists: [["robin", "eagle", "pigeon"], ["sparrow", "owl"], ["kingfisher", "puffin"], ["hoatzin", "potoo"], ["kakapo"], ["shoebill"]] },
-          { prompt: "a type of cloud", lists: [["cumulus", "cirrus", "stratus"], ["altostratus", "nimbostratus"], ["lenticular", "mammatus"], ["noctilucent", "asperitas"], ["pileus"], ["arcus"]] },
-          { prompt: "a tree", lists: [["oak", "maple", "pine"], ["birch", "willow"], ["ginkgo", "baobab"], ["monkey puzzle tree", "dawn redwood"], ["wollemia pine"], ["dragon blood tree"]] },
-          { prompt: "a gemstone", lists: [["ruby", "sapphire", "emerald"], ["opal", "amethyst"], ["spinel", "peridot"], ["benitoite", "painite"], ["grandidierite"], ["taaffeite"]] },
-          { prompt: "a deep-sea creature", lists: [["anglerfish", "giant squid"], ["dumbo octopus", "vampire squid"], ["barreleye", "sea pig"], ["yeti crab", "siphonophore"], ["snailfish"], ["giant phantom jelly"]] }
-        ],
-        [
-          { prompt: "a flower", lists: [["rose", "tulip", "sunflower"], ["daisy", "carnation"], ["ranunculus", "anemone"], ["protea", "celosia"], ["chocolate cosmos"], ["ghost orchid"]] },
-          { prompt: "a weather event", lists: [["rainstorm", "blizzard", "thunderstorm"], ["hailstorm", "heat wave"], ["derecho", "waterspout"], ["haboob", "virga"], ["thundersnow"], ["fire whirl"]] },
-          { prompt: "a moon in our solar system", lists: [["Earth's Moon"], ["Europa", "Titan"], ["Io", "Ganymede"], ["Enceladus", "Triton"], ["Nereid"], ["Dysnomia"]] },
-          { prompt: "a pasta sauce", lists: [["tomato sauce", "pesto"], ["marinara", "alfredo"], ["puttanesca", "amatriciana"], ["bagna cauda"], ["agliata"], ["salsa di noci"]] },
-          { prompt: "a kitchen tool", lists: [["knife", "spoon", "spatula"], ["whisk", "peeler"], ["mandoline", "chinois"], ["tamis", "spider strainer"], ["mezzaluna"], ["molcajete"]] },
-          { prompt: "a mountain range", lists: [["Rockies", "Himalayas", "Alps"], ["Andes", "Pyrenees"], ["Karakoram", "Hindu Kush"], ["Sayan Mountains", "Drakensberg"], ["Tien Shan"], ["Alborz"]] },
-          { prompt: "a sea", lists: [["Mediterranean Sea", "Caribbean Sea", "Red Sea"], ["Baltic Sea", "Black Sea"], ["Weddell Sea", "Bering Sea"], ["Laptev Sea", "Chukchi Sea"], ["Ross Sea"], ["Lazarev Sea"]] }
-        ],
-        [
-          { prompt: "a freshwater fish", lists: [["trout", "catfish", "bass"], ["perch", "pike"], ["sturgeon", "gar"], ["arapaima", "alligator gar"], ["lake sturgeon"], ["wels catfish"]] },
-          { prompt: "a dance style", lists: [["ballet", "salsa", "hip hop"], ["tango", "waltz"], ["krumping", "flamenco"], ["capoeira", "kathak"], ["butoh"], ["clogging"]] },
-          { prompt: "an astronomical object", lists: [["star", "planet", "comet"], ["asteroid", "nebula"], ["pulsar", "quasar"], ["magnetar", "blazar"], ["rogue planet"], ["Thorne–Żytkow object"]] },
-          { prompt: "a type of boat", lists: [["kayak", "canoe", "sailboat"], ["catamaran", "ferry"], ["dhow", "coracle"], ["trimaran", "sampan"], ["lugger"], ["prao"]] },
-          { prompt: "a language", lists: [["English", "Spanish", "French"], ["Mandarin", "Arabic"], ["Basque", "Swahili"], ["Ainu", "Ladino"], ["Toki Pona"], ["Livonian"]] },
-          { prompt: "a building material", lists: [["wood", "steel", "glass"], ["copper", "brick"], ["aerogel", "Kevlar"], ["mycelium composite", "vitrified clay"], ["metallic glass"], ["pyrolytic graphite"]] },
-          { prompt: "a mushroom", lists: [["button mushroom", "portobello"], ["shiitake", "oyster mushroom"], ["morel", "enoki"], ["lion's mane", "matsutake"], ["devil's cigar"], ["strobilomyces"]] },
-          { prompt: "a constellation", lists: [["Orion", "Ursa Major", "Cassiopeia"], ["Cygnus", "Lyra"], ["Cetus", "Delphinus"], ["Fornax", "Caelum"], ["Musca"], ["Circinus"]] },
-          { prompt: "a type of coral", lists: [["brain coral", "staghorn coral"], ["sea fan", "elkhorn coral"], ["fire coral", "pillar coral"], ["blue coral", "mushroom coral"], ["precious coral"], ["lace coral"]] }
-        ]
-      ];
-      const sportsDecks = {
-        nba: [
-          { prompt: "an NBA team", lists: [["lakers", "warriors", "bulls"], ["celtics", "knicks"], ["pacers", "suns"], ["grizzlies", "trail blazers"], ["new orleans pelicans"], ["charlotte hornets"]] },
-          { prompt: "an NBA mascot", lists: [["the gorilla", "benny the bull"], ["rocky the mountain lion"], ["moondog", "clutch the bear"], ["burnie", "stuff the magic dragon"], ["rumbles the bison"], ["critter the cricket"]] },
-          { prompt: "a basketball position", lists: [["point guard", "center"], ["shooting guard", "power forward"], ["small forward"], ["point forward"], ["stretch five"], ["combo guard"]] },
-          { prompt: "an NBA arena", lists: [["madison square garden", "td garden"], ["crypto.com arena", "united center"], ["gainbridge fieldhouse"], ["paycom center"], ["golden 1 center"], ["smoothie king center"]] },
-          { prompt: "an NBA award", lists: [["mvp", "rookie of the year"], ["sixth man"], ["defensive player of the year"], ["most improved player"], ["clutch player of the year"], ["teammate of the year"]] },
-          { prompt: "a basketball move", lists: [["dunk", "crossover"], ["pick and roll", "step back"], ["euro step"], ["dream shake"], ["shammgod"], ["hakeem dream shake"]] },
-          { prompt: "an NBA legend", lists: [["michael jordan", "lebron james"], ["kobe bryant", "steph curry"], ["dirk nowitzki"], ["george gervin"], ["pistol pete maravich"], ["dolph schayes"]] }
-        ],
-        worldcup: [
-          { prompt: "a country that has won the World Cup", lists: [["brazil", "germany", "italy"], ["argentina", "france"], ["uruguay", "england"], ["spain"], ["west germany"], ["argentina (1978)"]] },
-          { prompt: "a World Cup host", lists: [["brazil", "russia", "qatar"], ["south africa", "japan"], ["mexico", "sweden"], ["chile"], ["switzerland"], ["uruguay"]] },
-          { prompt: "a famous World Cup player", lists: [["messi", "ronaldo"], ["pele", "maradona"], ["zidane", "ronaldinho"], ["eusebio"], ["just fontaine"], ["jairzinho"]] },
-          { prompt: "a football position", lists: [["striker", "goalkeeper"], ["winger", "center back"], ["sweeper"], ["false nine"], ["regista"], ["inverted wingback"]] },
-          { prompt: "a World Cup stadium", lists: [["maracana", "wembley"], ["azteca", "rose bowl"], ["soccer city"], ["estadio da luz"], ["bourj hammoud stadium"], ["estadio centenario"]] },
-          { prompt: "a football chant", lists: [["ole ole ole", "three lions"], [" allez allez allez", "we are the champions"], ["you'll never walk alone"], ["the saints are coming"], ["vamos vamos argentina"], ["cielito lindo"]] },
-          { prompt: "a football trophy", lists: [["fifa world cup trophy"], ["jules rimet trophy"], ["ballon d'or"], ["golden boot"], ["golden glove"], ["fair play trophy"]] }
-        ]
-      };
-
       const $ = selector => {
         const element = document.querySelector(selector);
         if (!element) throw new Error(`Missing required interface element: ${selector}`);
@@ -688,6 +611,7 @@
       };
       const ui = {
         home: $("#home-screen"), dive: $("#dive-screen"), card: $("#dive-card"),
+        homeError: $("#home-error"),
         entry: $(".question-entry"), reveal: $("#reveal"), summary: $("#summary"),
         depth: $("#depth-value"), zone: $("#zone-name"), zoneCopy: $("#zone-copy"),
         progress: $("#progress-squares"), progressLabel: $("#progress-label"),
@@ -703,7 +627,7 @@
       const state = {
         mode: "unlimited", questions: [], questionIndex: 0, answers: [],
         deadline: 0, timer: 0, depth: 0,
-        lan: null, lanPoll: 0, lanPolling: false, lastLanPhase: "",
+        lan: null, lanPoll: 0, lanPolling: false, lastLanPhase: "", loadingDive: false,
       };
       const hybridPrompts = new Set(["something in a backpack"]);
 
@@ -818,25 +742,6 @@
         }
       }
 
-      function normalize(value) {
-        return value.toLocaleLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^\p{L}\p{N}]/gu, "");
-      }
-
-      function getDeck(mode) {
-        const deck = mode === "nba" || mode === "worldcup"
-          ? sportsDecks[mode].map(item => ({ ...item, category: mode }))
-          : promptArchive.flat().map(item => ({ ...item, category: "archive" }));
-        const questions = deck.map(item => ({
-          ...item,
-          scoring_mode: hybridPrompts.has(item.prompt) ? "hybrid" : "frequency"
-        }));
-        for (let index = questions.length - 1; index > 0; index--) {
-          const swapIndex = Math.floor(Math.random() * (index + 1));
-          [questions[index], questions[swapIndex]] = [questions[swapIndex], questions[index]];
-        }
-        return questions;
-      }
-
       function setDepth(value) {
         state.depth = value;
         $("#depth-value").textContent = Math.floor(value).toLocaleString("en");
@@ -871,14 +776,43 @@
           : `PROMPT ${Math.min(current, total)} OF ${total}`;
       }
 
-      function startDive(mode) {
+      async function loadDeck(mode) {
+        const result = await apiRequest(`/api/prompts?mode=${encodeURIComponent(mode)}`);
+        if (
+          !Array.isArray(result.questions)
+          || result.questions.length === 0
+          || result.questions.some(question =>
+            !question
+            || typeof question.prompt !== "string"
+            || !Array.isArray(question.lists)
+            || question.lists.length !== tiers.length
+          )
+        ) {
+          throw new Error("The game database returned an invalid question deck.");
+        }
+        return result.questions;
+      }
+
+      async function startDive(mode) {
+        if (state.loadingDive) return;
+        state.loadingDive = true;
+        ui.homeError.textContent = "";
+        let questions;
+        try {
+          questions = await loadDeck(mode);
+        } catch (error) {
+          ui.homeError.textContent = error.message || "Could not load questions from the game database.";
+          state.loadingDive = false;
+          return;
+        }
+        state.loadingDive = false;
         clearInterval(state.lanPoll);
         state.lan = null;
         state.lastLanPhase = "";
         ui.lanScoreboard.hidden = true;
         ui.lanWaiting.hidden = true;
         state.mode = mode;
-        state.questions = getDeck(mode);
+        state.questions = questions;
         state.questionIndex = 0;
         state.answers = [];
         state.depth = 0;
@@ -896,11 +830,8 @@
       }
 
       function currentQuestion() {
-        if (state.mode === "lan" && state.lan?.room?.question) {
-          const roomQuestion = state.questions.find(
-            question => question.prompt === state.lan.room.question
-          );
-          if (roomQuestion) return roomQuestion;
+        if (state.mode === "lan" && state.lan?.room?.question_data) {
+          return state.lan.room.question_data;
         }
         return state.questions[state.questionIndex % state.questions.length];
       }
@@ -931,46 +862,6 @@
         if (remaining <= 0) submitAnswer(ui.input.value, true);
       }
 
-      function editDistance(left, right) {
-        const first = Array.from(normalize(left));
-        const second = Array.from(normalize(right));
-        if (first.join("") === second.join("")) return 0;
-        let row = Array.from({ length: second.length + 1 }, (_, index) => index);
-        for (let i = 1; i <= first.length; i++) {
-          const next = [i];
-          for (let j = 1; j <= second.length; j++) {
-            next[j] = Math.min(
-              row[j] + 1,
-              next[j - 1] + 1,
-              row[j - 1] + (first[i - 1] === second[j - 1] ? 0 : 1)
-            );
-          }
-          row = next;
-        }
-        return row[second.length];
-      }
-
-      function correctionFor(answer, question) {
-        const normalized = normalize(answer);
-        if (normalized.length < 4) return null;
-        const candidates = new Map();
-        for (const list of question.lists || []) {
-          for (const candidate of list) {
-            candidates.set(normalize(candidate), candidate);
-          }
-        }
-        const maxDistance = normalized.length >= 8 ? 2 : 1;
-        const matches = [...candidates.entries()]
-          .map(([candidate, value]) => ({
-            value,
-            distance: editDistance(normalized, candidate)
-          }))
-          .filter(match => match.distance > 0 && match.distance <= maxDistance)
-          .sort((left, right) => left.distance - right.distance);
-        if (!matches.length || matches[0].distance === matches[1]?.distance) return null;
-        return matches[0].value;
-      }
-
       async function submitAnswer(rawAnswer, timedOut = false, acceptUncorrected = false) {
         if (state.mode === "lan") {
           await submitLanAnswer(rawAnswer, timedOut, acceptUncorrected);
@@ -992,19 +883,11 @@
         }
         clearInterval(state.timer);
         const question = currentQuestion();
-        const suggestion = !acceptUncorrected && answer ? correctionFor(answer, question) : null;
-        if (suggestion) {
-          ui.input.value = suggestion;
-          ui.note.textContent = `Corrected spelling to ${suggestion}.`;
-          return submitAnswer(suggestion, timedOut, true);
-        }
         let scored;
         try {
           scored = await apiRequest("/api/score", "POST", {
             prompt: question.prompt,
             answer,
-            lists: question.lists,
-            scoring_mode: question.scoring_mode,
             accept_uncorrected: acceptUncorrected
           });
         } catch (error) {
@@ -1077,7 +960,7 @@
         ui.card.classList.add("summary");
         ui.card.classList.add("revealed");
       }
-      function advance() {
+      async function advance() {
         state.questionIndex += 1;
         if (state.mode !== "unlimited" && state.questionIndex >= state.questions.length) {
           finishDive();
@@ -1085,7 +968,13 @@
         }
         if (state.mode === "unlimited" && state.questionIndex >= state.questions.length) {
           const lastPrompt = state.questions[state.questions.length - 1].prompt;
-          state.questions = getDeck("unlimited");
+          try {
+            state.questions = await loadDeck("unlimited");
+          } catch (error) {
+            ui.note.textContent = error.message || "Could not load the next question deck.";
+            state.questionIndex -= 1;
+            return;
+          }
           if (state.questions.length > 1 && state.questions[0].prompt === lastPrompt) {
             [state.questions[0], state.questions[1]] = [state.questions[1], state.questions[0]];
           }
@@ -1174,7 +1063,7 @@
       function beginLanScreen(room) {
         if (ui.dive.hidden) {
           state.mode = "lan";
-          state.questions = getDeck("unlimited");
+          state.questions = [];
           state.answers = [];
           ui.home.hidden = true;
           ui.dive.hidden = false;
@@ -1282,12 +1171,7 @@
         try {
           ui.lanError.textContent = "";
           const name = $("#player-name").value.trim();
-          const questions = getDeck("unlimited").map(({ prompt, lists, scoring_mode }) => ({
-            prompt,
-            lists,
-            scoring_mode
-          }));
-          const result = await apiRequest("/api/rooms", "POST", { name, questions });
+          const result = await apiRequest("/api/rooms", "POST", { name });
           state.lan = { code: result.room.code, playerId: result.player_id, room: result.room };
           state.lastLanPhase = "";
           showLanLobby(result.room);
@@ -1334,14 +1218,6 @@
         if (answer && !valid) {
           ui.note.textContent = "Use words, numbers, spaces, or simple punctuation.";
           return;
-        }
-        const suggestion = !acceptUncorrected && answer
-          ? correctionFor(answer, currentQuestion())
-          : null;
-        if (suggestion) {
-          ui.input.value = suggestion;
-          ui.note.textContent = `Corrected spelling to ${suggestion}.`;
-          return submitLanAnswer(suggestion, timedOut, true);
         }
         try {
           ui.note.textContent = "";

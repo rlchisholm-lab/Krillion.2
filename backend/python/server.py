@@ -20,12 +20,16 @@ from .game import (
     ApiError,
     ROOMS,
     ROOM_LOCK,
-    TIERS,
     clean_name,
-    clean_questions,
     room_snapshot,
 )
-from .scoring import DATABASE, connect, score_answer as score_from_database
+from .scoring import (
+    DATABASE,
+    connect,
+    prompt_deck_from_database,
+    prompt_from_database,
+    score_answer as score_from_database,
+)
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,8 +52,8 @@ class GameHandler(SimpleHTTPRequestHandler):
             try:
                 with closing(connect(DATABASE)) as connection:
                     connection.execute("SELECT 1")
-            except sqlite3.Error as error:
-                print(f"Scoring database error: {error}")
+            except (OSError, ValueError, sqlite3.Error) as error:
+                print(f"Local game data error: {error}")
                 self.send_json(
                     503,
                     {
@@ -63,6 +67,25 @@ class GameHandler(SimpleHTTPRequestHandler):
                 200,
                 {"ok": True, "database": "connected", "multiplayer": "lan"},
             )
+            return
+        if parsed.path == "/api/prompts":
+            mode = parse_qs(parsed.query).get("mode", ["unlimited"])[0]
+            if mode not in ("unlimited", "nba", "worldcup"):
+                self.send_json(
+                    400,
+                    {"error": "Choose unlimited, nba, or worldcup mode."},
+                )
+                return
+            try:
+                questions = prompt_deck_from_database(DATABASE, mode)
+            except (OSError, ValueError, sqlite3.Error) as error:
+                print(f"Prompt database error: {error}")
+                self.send_json(
+                    500,
+                    {"error": "The prompt database is unavailable."},
+                )
+                return
+            self.send_json(200, {"questions": questions})
             return
         match = re.fullmatch(r"/api/rooms/([A-Z2-9]{6})", parsed.path)
         if match:
@@ -108,9 +131,9 @@ class GameHandler(SimpleHTTPRequestHandler):
             self.send_json(error.status, {"error": str(error)})
         except (json.JSONDecodeError, UnicodeDecodeError):
             self.send_json(400, {"error": "Request must contain valid JSON."})
-        except sqlite3.Error as error:
-            print(f"Scoring database error: {error}")
-            self.send_json(500, {"error": "The scoring database is unavailable."})
+        except (OSError, ValueError, sqlite3.Error) as error:
+            print(f"Local game data error: {error}")
+            self.send_json(500, {"error": "The local game database is unavailable."})
 
     def read_json(self) -> dict:
         raw_length = self.headers.get("Content-Length", "")
@@ -149,7 +172,7 @@ class GameHandler(SimpleHTTPRequestHandler):
 
     def create_room(self, payload: dict) -> None:
         name = clean_name(payload.get("name"))
-        questions = clean_questions(payload.get("questions"))
+        questions = prompt_deck_from_database(DATABASE, "unlimited")
         with ROOM_LOCK:
             now = time.time()
             expired_rooms = [
@@ -187,13 +210,11 @@ class GameHandler(SimpleHTTPRequestHandler):
     def score_solo(self, payload: dict) -> None:
         prompt = payload.get("prompt")
         answer = payload.get("answer", "")
-        scoring_mode = payload.get("scoring_mode", "frequency")
-        question_data = {
-            "prompt": prompt,
-            "lists": payload.get("lists"),
-            "scoring_mode": scoring_mode,
-        }
-        questions = clean_questions([question_data])
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ApiError(400, "Choose a prompt from the game catalog.")
+        question = prompt_from_database(DATABASE, prompt.strip())
+        if question is None:
+            raise ApiError(404, "That prompt is no longer in the game catalog.")
         if not isinstance(answer, str) or len(answer) > 70:
             raise ApiError(400, "Answers must be 70 characters or fewer.")
         if answer and (
@@ -201,15 +222,13 @@ class GameHandler(SimpleHTTPRequestHandler):
             or not re.fullmatch(r"[\w\s&'’.-]+", answer, re.UNICODE)
         ):
             raise ApiError(400, "Use words, numbers, spaces, or simple punctuation.")
-        if scoring_mode not in ("frequency", "hybrid"):
-            raise ApiError(400, "Invalid scoring mode.")
         answer = " ".join(answer.split())
         result = score_from_database(
             DATABASE,
-            questions[0]["prompt"],
+            question["prompt"],
             answer,
-            questions[0]["lists"],
-            scoring_mode,
+            question["lists"],
+            question["scoring_mode"],
             accept_uncorrected=payload.get("accept_uncorrected") is True,
         )
         self.send_json(200, result)
