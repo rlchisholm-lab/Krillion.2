@@ -89,7 +89,7 @@ const document = {
   addEventListener(type, callback) { scriptEvents.set(type, callback); }
 };
 const window = {
-  location: { origin: "http://localhost:8001" },
+  location: { origin: "http://localhost:8000" },
   setInterval() { return 1; },
   clearInterval() {},
   setTimeout() { return 1; },
@@ -163,7 +163,7 @@ assert.equal(elements.get("reference-dialog").hidden, false);
   elements.get("answer-input").value = "ravioli";
   await elements.get("answer-form").dispatch("submit");
   assert.match(elements.get("form-note").textContent, /non-JSON response \(HTTP 404\)/);
-  assert.match(elements.get("form-note").textContent, /http:\/\/localhost:8001\/api\/health/);
+  assert.match(elements.get("form-note").textContent, /http:\/\/localhost:8000\/api\/health/);
   console.log("UI controls, typo auto-correction, invalid-answer rejection, API diagnostics, LAN dialog, and reference work.");
 })().catch(error => {
   console.error(error);

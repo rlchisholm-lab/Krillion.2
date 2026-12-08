@@ -30,13 +30,12 @@ In LAN rooms, the host's server checks answer format and calculates scores,
 but participants should only join rooms hosted by someone they trust on their
 local network.
 
-The host's SQLite database, or the configured PostgreSQL database for a Vercel
-deployment, may retain answers awaiting manual review and imported frequency
-reference data. The operator is responsible for protecting that database and
-deciding how long to keep it. No answers are sent to an LLM by default. An
-answer must match a known answer for its prompt to receive points; unmatched
-answers receive zero points and are not added to the review queue. This is not a
-live rarity calculation.
+The host's SQLite database may retain answers awaiting manual review and
+imported frequency reference data. The operator is responsible for protecting
+that database and deciding how long to keep it. No answers are sent to an LLM
+by default. An answer must match a known answer for its prompt to receive
+points; unmatched answers receive zero points and are not added to the review
+queue. This is not a live rarity calculation.
 
 ## Disclaimers and liability
 

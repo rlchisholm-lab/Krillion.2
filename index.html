@@ -443,7 +443,7 @@
     <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="lan-title">
       <button class="dialog-close" id="close-lan" type="button">CLOSE ✕</button>
       <h2 id="lan-title">LOCAL NETWORK DIVE</h2>
-      <p>On a local server, share its address with players on the same Wi-Fi. On a Vercel deployment, players can join online with the deployment URL and room code. At least two divers are needed to start.</p>
+      <p>Share the local server address with players on the same Wi-Fi. At least two divers are needed to start.</p>
       <div id="lan-setup">
         <label class="lan-label" for="player-name">Diver name</label>
         <input class="lan-input" id="player-name" maxlength="20" value="Diver" autocomplete="nickname">
@@ -963,7 +963,7 @@
         ui.reaction.textContent = scored.review_required
           ? `${timedOut ? "Time slipped by with the current. " : ""}Provisional score; ${
             scored.review_saved === false
-              ? "review not saved (configure DATABASE_URL)."
+              ? "review not saved (local database unavailable)."
               : "queued for manual review."
           }`
           : timedOut ? "Time slipped by with the current." : tier ? `${tier.reaction} ${scored.source}.` : scored.source;
@@ -1016,8 +1016,8 @@
           const healthUrl = new URL("/api/health", window.location.origin);
           throw new Error(
             `Scoring API returned a non-JSON response (HTTP ${response.status}). ` +
-            `Check ${healthUrl.href}; locally, open the game from forwarded port 8001, ` +
-            "set KRILLION_API_URL on Netlify, or deploy app.py at the Vercel project root."
+            `Check ${healthUrl.href}; open the game on localhost:8000 or its forwarded port, ` +
+            "and make sure the Python server is running."
           );
         }
         if (!response.ok) throw new Error(result.error || `LAN request failed (${response.status}).`);

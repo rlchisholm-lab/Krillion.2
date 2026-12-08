@@ -10,6 +10,7 @@ import secrets
 import sqlite3
 import string
 import time
+from contextlib import closing
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,7 +25,7 @@ from .game import (
     clean_questions,
     room_snapshot,
 )
-from .scoring import DATABASE, score_answer as score_from_database
+from .scoring import DATABASE, connect, score_answer as score_from_database
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,7 +45,27 @@ class GameHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path == "/api/health":
-            self.send_json(200, {"ok": True, "multiplayer": "lan"})
+            try:
+                with closing(connect(DATABASE)) as connection:
+                    connection.execute("SELECT 1")
+            except sqlite3.Error as error:
+                print(f"Scoring database error: {error}")
+                self.send_json(
+                    503,
+                    {
+                        "ok": False,
+                        "database": "unavailable",
+                        "multiplayer": "lan",
+                    },
+                )
+                return
+            self.send_json(
+                200,
+                {"ok": True, "database": "connected", "multiplayer": "lan"},
+            )
+            return
+        if parsed.path.startswith("/api/"):
+            self.send_json(404, {"error": "Unknown API endpoint."})
             return
         match = re.fullmatch(r"/api/rooms/([A-Z2-9]{6})", parsed.path)
         if match:

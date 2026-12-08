@@ -1,1 +1,1 @@
-"""Backend implementations for local and hosted deployments."""
+"""Local game backend."""

@@ -43,6 +43,20 @@ class LanRoomTests(unittest.TestCase):
         with response:
             return response.status, json.loads(response.read())
 
+    def test_health_checks_and_initializes_local_database(self):
+        status, result = self.request("/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(
+            result,
+            {"ok": True, "database": "connected", "multiplayer": "lan"},
+        )
+        self.assertTrue(server.DATABASE.exists())
+
+    def test_unknown_api_route_returns_json_error(self):
+        status, result = self.request("/api/unknown")
+        self.assertEqual(status, 404)
+        self.assertEqual(result, {"error": "Unknown API endpoint."})
+
     def test_room_lobby_scoring_and_round_advance(self):
         question = {
             "prompt": "a pasta dish",

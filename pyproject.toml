@@ -1,5 +1,5 @@
 [project]
 name = "app"
 version = "0.1.0"
-dependencies = [ "fastapi>=0.117.1, <1", "psycopg[binary]>=3.2, <4", "uvicorn>=0.34, <1" ]
+dependencies = []
 requires-python = "~=3.12.0"
