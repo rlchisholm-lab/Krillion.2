@@ -7,6 +7,12 @@
   <meta name="description" content="Rare-answer trivia, an endless ocean dive, and local-network multiplayer.">
   <title>KRILLION — Endless Dive</title>
   <style>
+    @property --depth-darkness {
+      syntax: "<number>";
+      inherits: true;
+      initial-value: 0;
+    }
+
     :root {
       color-scheme: dark;
       --navy: #06172e;
@@ -239,6 +245,8 @@
       inset: 0;
       overflow: auto;
       background: transparent;
+      --depth-darkness: 0;
+      transition: --depth-darkness 1s ease;
     }
     .dive-art { position: fixed; z-index: 0; }
     .dive::after {
@@ -246,9 +254,38 @@
       z-index: 0;
       inset: 0;
       content: "";
-      background: linear-gradient(180deg, #0879b541 0%, #063e7799 60%, #03172bc9 100%);
+      background:
+        linear-gradient(180deg, rgba(0, 5, 18, var(--depth-darkness)) 0%, rgba(0, 4, 15, var(--depth-darkness)) 100%),
+        linear-gradient(180deg, #0879b541 0%, #063e7799 60%, #03172bc9 100%);
       pointer-events: none;
     }
+    .krill-swimmer {
+      position: fixed;
+      z-index: 1;
+      top: 44%;
+      left: -58px;
+      width: 48px;
+      height: 28px;
+      opacity: calc(1 - var(--depth-darkness) * .35);
+      pointer-events: none;
+      animation: krill-cross 34s linear infinite;
+      filter: drop-shadow(0 0 7px #ff77a888);
+    }
+    .krill-swimmer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+    .krill-tail { transform-box: fill-box; transform-origin: center; animation: tail-flick .22s steps(2, end) infinite alternate; }
+    @keyframes krill-cross {
+      0% { transform: translate(-2vw, 0) scaleX(1); }
+      48% { transform: translate(108vw, -30px) scaleX(1); }
+      50% { transform: translate(108vw, -30px) scaleX(-1); }
+      98% { transform: translate(-2vw, 30px) scaleX(-1); }
+      100% { transform: translate(-2vw, 30px) scaleX(1); }
+    }
+    @keyframes tail-flick { to { transform: rotate(12deg); } }
+    @keyframes reveal-rise {
+      from { opacity: .35; transform: translateY(9px) scale(.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .dive-card.revealed { animation: reveal-rise .28s ease-out; }
     .dive-hud { position: fixed; z-index: 2; inset: 10px 12px auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 10px; pointer-events: none; }
     .depth-box, .zone-box, .prompt-box, .hud-tools, .depth-mark {
       border: 2px solid #06192f;
@@ -468,6 +505,16 @@
 
   <section class="screen dive" id="dive-screen" hidden aria-label="Trivia dive">
     <canvas class="dive-art" id="underwater-art" aria-hidden="true"></canvas>
+    <div class="krill-swimmer" aria-hidden="true">
+      <svg viewBox="0 0 48 28" shape-rendering="crispEdges">
+        <path class="krill-tail" d="M9 10 1 5v8l8 3z" fill="#ff9aba"/>
+        <path d="M8 9h5V6h5V3h10v3h6v3h6v6h-6v4h-8v4h-5v-5h-5v-3h-5z" fill="#f35f91"/>
+        <path d="M16 17h2v5h-2zm5 1h2v6h-2zm5 0h2v5h-2zm5-2h2v4h-2z" fill="#ff9aba"/>
+        <path d="M28 7h3v3h-3z" fill="#fff1ce"/>
+        <path d="M29 8h1v1h-1z" fill="#10223d"/>
+        <path d="M22 4h2V1h2v4h-2v2h-2z" fill="#ff9aba"/>
+      </svg>
+    </div>
     <div class="dive-hud">
       <div>
         <div class="depth-box"><small>DEPTH</small><strong><span id="depth-value">0</span>m</strong></div>
@@ -559,7 +606,7 @@
         [
           { prompt: "a pasta dish", lists: [["spaghetti", "lasagna", "mac and cheese"], ["carbonara", "ravioli"], ["cacio e pepe", "baked ziti"], ["pizzoccheri", "trofie al pesto"], ["pasta alla norcina"], ["su filindeu"]] },
           { prompt: "a shoe brand", lists: [["nike", "adidas", "converse"], ["vans", "puma"], ["new balance", "asics"], ["karhu", "onitsuka tiger"], ["gola"], ["kronan"]] },
-          { prompt: "a breakfast food", lists: [["pancakes", "eggs", "cereal"], ["toast", "waffles"], ["shakshuka", "granola"], ["kedgeree", "arepa"], ["kaya toast"], ["hongeo"]] },
+          { prompt: "a breakfast food", lists: [["pancakes", "eggs", "cereal"], ["toast", "waffles", "eggs benedict"], ["shakshuka", "granola"], ["kedgeree", "arepa"], ["kaya toast"], ["hongeo"]] },
           { prompt: "a pizza topping", lists: [["pepperoni", "mushrooms", "olives"], ["pineapple", "sausage"], ["anchovies", "artichoke"], ["nduja", "soppressata"], ["capers"], ["'nduja and honey"]] },
           { prompt: "a board game", lists: [["monopoly", "chess", "scrabble"], ["catan", "clue"], ["azul", "ticket to ride"], ["carcassonne", "patchwork"], ["tigris and euphrates"], ["khet"]] },
           { prompt: "an ocean animal", lists: [["dolphin", "shark", "whale"], ["octopus", "sea turtle"], ["manta ray", "jellyfish"], ["nudibranch", "sea cucumber"], ["blobfish"], ["leafy seadragon"]] },
@@ -582,6 +629,35 @@
           { prompt: "a card game", lists: [["poker", "solitaire", "uno"], ["go fish", "rummy"], ["bridge", "euchre"], ["skat", "pinochle"], ["tarneeb"], ["belote"]] },
           { prompt: "something in a backpack", lists: [["book", "notebook", "charger"], ["water bottle", "laptop"], ["umbrella", "headphones"], ["compass", "sewing kit"], ["sextant"], ["field microscope"]] },
           { prompt: "a dessert", lists: [["cake", "cookies", "ice cream"], ["brownies", "cheesecake"], ["tiramisu", "pavlova"], ["kulfi", "clafoutis"], ["spaghettieis"], ["cranachan"]] }
+        ],
+        [
+          { prompt: "a type of bread", lists: [["sourdough", "baguette", "sandwich bread"], ["ciabatta", "naan"], ["pumpernickel", "focaccia"], ["injera", "lavash"], ["borodinsky bread"], ["rugbrød"]] },
+          { prompt: "a vegetable", lists: [["carrot", "potato", "onion"], ["broccoli", "spinach"], ["okra", "fennel"], ["kohlrabi", "celeriac"], ["ulluco"], ["sea kale"]] },
+          { prompt: "a bird", lists: [["robin", "eagle", "pigeon"], ["sparrow", "owl"], ["kingfisher", "puffin"], ["hoatzin", "potoo"], ["kakapo"], ["shoebill"]] },
+          { prompt: "a type of cloud", lists: [["cumulus", "cirrus", "stratus"], ["altostratus", "nimbostratus"], ["lenticular", "mammatus"], ["noctilucent", "asperitas"], ["pileus"], ["arcus"]] },
+          { prompt: "a tree", lists: [["oak", "maple", "pine"], ["birch", "willow"], ["ginkgo", "baobab"], ["monkey puzzle tree", "dawn redwood"], ["wollemia pine"], ["dragon blood tree"]] },
+          { prompt: "a gemstone", lists: [["ruby", "sapphire", "emerald"], ["opal", "amethyst"], ["spinel", "peridot"], ["benitoite", "painite"], ["grandidierite"], ["taaffeite"]] },
+          { prompt: "a deep-sea creature", lists: [["anglerfish", "giant squid"], ["dumbo octopus", "vampire squid"], ["barreleye", "sea pig"], ["yeti crab", "siphonophore"], ["snailfish"], ["giant phantom jelly"]] }
+        ],
+        [
+          { prompt: "a flower", lists: [["rose", "tulip", "sunflower"], ["daisy", "carnation"], ["ranunculus", "anemone"], ["protea", "celosia"], ["chocolate cosmos"], ["ghost orchid"]] },
+          { prompt: "a weather event", lists: [["rainstorm", "blizzard", "thunderstorm"], ["hailstorm", "heat wave"], ["derecho", "waterspout"], ["haboob", "virga"], ["thundersnow"], ["fire whirl"]] },
+          { prompt: "a moon in our solar system", lists: [["Earth's Moon"], ["Europa", "Titan"], ["Io", "Ganymede"], ["Enceladus", "Triton"], ["Nereid"], ["Dysnomia"]] },
+          { prompt: "a pasta sauce", lists: [["tomato sauce", "pesto"], ["marinara", "alfredo"], ["puttanesca", "amatriciana"], ["bagna cauda"], ["agliata"], ["salsa di noci"]] },
+          { prompt: "a kitchen tool", lists: [["knife", "spoon", "spatula"], ["whisk", "peeler"], ["mandoline", "chinois"], ["tamis", "spider strainer"], ["mezzaluna"], ["molcajete"]] },
+          { prompt: "a mountain range", lists: [["Rockies", "Himalayas", "Alps"], ["Andes", "Pyrenees"], ["Karakoram", "Hindu Kush"], ["Sayan Mountains", "Drakensberg"], ["Tien Shan"], ["Alborz"]] },
+          { prompt: "a sea", lists: [["Mediterranean Sea", "Caribbean Sea", "Red Sea"], ["Baltic Sea", "Black Sea"], ["Weddell Sea", "Bering Sea"], ["Laptev Sea", "Chukchi Sea"], ["Ross Sea"], ["Lazarev Sea"]] }
+        ],
+        [
+          { prompt: "a freshwater fish", lists: [["trout", "catfish", "bass"], ["perch", "pike"], ["sturgeon", "gar"], ["arapaima", "alligator gar"], ["lake sturgeon"], ["wels catfish"]] },
+          { prompt: "a dance style", lists: [["ballet", "salsa", "hip hop"], ["tango", "waltz"], ["krumping", "flamenco"], ["capoeira", "kathak"], ["butoh"], ["clogging"]] },
+          { prompt: "an astronomical object", lists: [["star", "planet", "comet"], ["asteroid", "nebula"], ["pulsar", "quasar"], ["magnetar", "blazar"], ["rogue planet"], ["Thorne–Żytkow object"]] },
+          { prompt: "a type of boat", lists: [["kayak", "canoe", "sailboat"], ["catamaran", "ferry"], ["dhow", "coracle"], ["trimaran", "sampan"], ["lugger"], ["prao"]] },
+          { prompt: "a language", lists: [["English", "Spanish", "French"], ["Mandarin", "Arabic"], ["Basque", "Swahili"], ["Ainu", "Ladino"], ["Toki Pona"], ["Livonian"]] },
+          { prompt: "a building material", lists: [["wood", "steel", "glass"], ["copper", "brick"], ["aerogel", "Kevlar"], ["mycelium composite", "vitrified clay"], ["metallic glass"], ["pyrolytic graphite"]] },
+          { prompt: "a mushroom", lists: [["button mushroom", "portobello"], ["shiitake", "oyster mushroom"], ["morel", "enoki"], ["lion's mane", "matsutake"], ["devil's cigar"], ["strobilomyces"]] },
+          { prompt: "a constellation", lists: [["Orion", "Ursa Major", "Cassiopeia"], ["Cygnus", "Lyra"], ["Cetus", "Delphinus"], ["Fornax", "Caelum"], ["Musca"], ["Circinus"]] },
+          { prompt: "a type of coral", lists: [["brain coral", "staghorn coral"], ["sea fan", "elkhorn coral"], ["fire coral", "pillar coral"], ["blue coral", "mushroom coral"], ["precious coral"], ["lace coral"]] }
         ]
       ];
       const sportsDecks = {
@@ -750,19 +826,27 @@
         const deck = mode === "nba" || mode === "worldcup"
           ? sportsDecks[mode].map(item => ({ ...item, category: mode }))
           : promptArchive.flat().map(item => ({ ...item, category: "archive" }));
-        return deck.map(item => ({
+        const questions = deck.map(item => ({
           ...item,
           scoring_mode: hybridPrompts.has(item.prompt) ? "hybrid" : "frequency"
         }));
+        for (let index = questions.length - 1; index > 0; index--) {
+          const swapIndex = Math.floor(Math.random() * (index + 1));
+          [questions[index], questions[swapIndex]] = [questions[swapIndex], questions[index]];
+        }
+        return questions;
       }
 
       function setDepth(value) {
         state.depth = value;
         $("#depth-value").textContent = Math.floor(value).toLocaleString("en");
+        ui.dive.style.setProperty("--depth-darkness", Math.min(0.9, Math.max(0, value / 4500)).toFixed(3));
         const zone = value < 200 ? ["THE SUNLIT ZONE", "The surface is still in sight."]
           : value < 1000 ? ["THE TWILIGHT ZONE", "The last blue light is fading."]
             : value < 4000 ? ["THE MIDNIGHT ZONE", "The sun is a distant memory."]
-              : ["THE ABYSS", "Only the rarest answers reach this deep."];
+              : value < 6000 ? ["THE ABYSS", "Only the rarest answers reach this deep."]
+                : value < 11000 ? ["THE HADAL TRENCH", "Pressure rises as the last blue disappears."]
+                  : ["CHALLENGER DEEP", "You have reached the deepest zone in this dive."];
         ui.zone.textContent = zone[0];
         ui.zoneCopy.textContent = zone[1];
       }
@@ -812,6 +896,12 @@
       }
 
       function currentQuestion() {
+        if (state.mode === "lan" && state.lan?.room?.question) {
+          const roomQuestion = state.questions.find(
+            question => question.prompt === state.lan.room.question
+          );
+          if (roomQuestion) return roomQuestion;
+        }
         return state.questions[state.questionIndex % state.questions.length];
       }
 
@@ -992,6 +1082,14 @@
         if (state.mode !== "unlimited" && state.questionIndex >= state.questions.length) {
           finishDive();
           return;
+        }
+        if (state.mode === "unlimited" && state.questionIndex >= state.questions.length) {
+          const lastPrompt = state.questions[state.questions.length - 1].prompt;
+          state.questions = getDeck("unlimited");
+          if (state.questions.length > 1 && state.questions[0].prompt === lastPrompt) {
+            [state.questions[0], state.questions[1]] = [state.questions[1], state.questions[0]];
+          }
+          state.questionIndex = 0;
         }
         startQuestion();
       }

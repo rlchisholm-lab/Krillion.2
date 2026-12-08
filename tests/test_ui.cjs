@@ -24,7 +24,7 @@ function createElement(id = "", tag = "div", dataset = {}) {
     disabled: false,
     value: "",
     textContent: "",
-    style: {},
+    style: { setProperty(name, value) { this[name] = value; } },
     children: [],
     classList: {
       add(...names) { names.forEach(name => classes.add(name)); },
@@ -97,6 +97,8 @@ const window = {
   addEventListener() {}
 };
 const localStorage = { getItem() { return null; }, setItem() {} };
+const originalRandom = Math.random;
+Math.random = () => 0.999999;
 const scoreRequests = [];
 let responseIsHtml = false;
 let responseStatus = 404;
@@ -145,6 +147,7 @@ assert.equal(elements.get("reference-dialog").hidden, false);
   elements.get("close-reference").dispatch("click");
   elements.get("begin-button").dispatch("click");
   elements.get("answer-input").value = "spagheti";
+  assert.equal(elements.get("question-prompt").textContent, "Name a pasta dish");
   await elements.get("answer-form").dispatch("submit");
   assert.equal(elements.get("answer-input").value, "spaghetti");
   assert.equal(scoreRequests.length, 1);
@@ -169,6 +172,24 @@ assert.equal(elements.get("reference-dialog").hidden, false);
   await elements.get("answer-form").dispatch("submit");
   assert.match(elements.get("form-note").textContent, /static file server cannot handle scoring requests/);
   assert.match(elements.get("form-note").textContent, /python3 server\.py --host 0\.0\.0\.0 --port 8000/);
+
+  responseIsHtml = false;
+  elements.get("answer-input").value = "nike";
+  await elements.get("answer-form").dispatch("submit");
+  elements.get("next-button").dispatch("click");
+  assert.equal(elements.get("question-prompt").textContent, "Name a breakfast food");
+  elements.get("answer-input").value = "eggs benadict";
+  await elements.get("answer-form").dispatch("submit");
+  assert.equal(elements.get("answer-input").value, "eggs benedict");
+  assert.equal(scoreRequests.at(-1).request.answer, "eggs benedict");
+  assert.equal(scoreRequests.at(-1).request.accept_uncorrected, true);
+  assert.notEqual(elements.get("dive-screen").style["--depth-darkness"], "0.000");
+
+  await elements.get("quit-button").dispatch("click");
+  Math.random = () => 0;
+  elements.get("begin-button").dispatch("click");
+  assert.notEqual(elements.get("question-prompt").textContent, "Name a pasta dish");
+  Math.random = originalRandom;
   console.log("UI controls, typo auto-correction, invalid-answer rejection, API diagnostics, LAN dialog, and reference work.");
 })().catch(error => {
   console.error(error);

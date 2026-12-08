@@ -77,6 +77,13 @@ class ScoringDatabaseTests(unittest.TestCase):
         )
         self.assertEqual(result, {"suggestion": "ravioli"})
 
+    def test_eggs_benedict_typo_suggests_the_curated_answer(self):
+        lists = [[], ["eggs benedict"], [], [], [], []]
+        result = score_answer(
+            self.database, "a breakfast food", "eggs benadict", lists
+        )
+        self.assertEqual(result, {"suggestion": "eggs benedict"})
+
     def test_frequency_articles_are_autocorrect_candidates(self):
         source = Path(self.temp_dir.name) / "counts.tsv"
         source.write_text(
